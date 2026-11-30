@@ -85,6 +85,7 @@ if TYPE_CHECKING:
         UnencodedDigestIssueDetails,
         UserReidentificationIssueDetails,
         UserReidentificationIssueType,
+        ViewportFitCoverMissingSafeAreaInsetTopIssueDetails,
         WebInstallIssueDetails,
         WebInstallIssueReason,
     )
@@ -164,6 +165,7 @@ __all__ = [
     "UnencodedDigestIssueDetails",
     "UserReidentificationIssueDetails",
     "UserReidentificationIssueType",
+    "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails",
     "WebInstallIssueDetails",
     "WebInstallIssueReason",
 ]
@@ -293,6 +295,10 @@ __getattr__, __dir__ = lazy_exports(
             "UserReidentificationIssueDetails",
         ),
         "UserReidentificationIssueType": (".types", "UserReidentificationIssueType"),
+        "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails": (
+            ".types",
+            "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails",
+        ),
         "WebInstallIssueDetails": (".types", "WebInstallIssueDetails"),
         "WebInstallIssueReason": (".types", "WebInstallIssueReason"),
     },

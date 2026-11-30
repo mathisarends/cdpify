@@ -255,16 +255,21 @@ class Browser:
         device_id: str,
     ) -> None:
         """
-        Adds or updates a mock camera in the shared video capture device list for test
-        automation. The mock camera is not scoped to a particular page or frame and is
-        removed when the DevTools session that created it disconnects. Experimental:
-        this API may change or be removed.
+        Adds a mock camera in the shared video capture device list for test automation.
+        The mock camera is not scoped to a particular page or frame and is removed when
+        the DevTools session that created it disconnects. Returns success after the
+        video capture service confirms registration. Does not wait for device-list
+        updates or devicechange events in pages. Registration failures are reported as
+        errors. Experimental: this API may change or be removed.
 
         Args:
             device_id: Required non-empty identifier for the mock camera within the
                 current DevTools session. Different sessions can use the same identifier
                 without replacing each other's cameras. This is not the
-                MediaDeviceInfo.deviceId exposed to the page.
+                MediaDeviceInfo.deviceId exposed to the page. An identifier that is
+                already registered or being registered in this session is rejected. The
+                existing camera or registration attempt is left unchanged, including any
+                active streams.
         """
         _params: dict[str, Any] = {}
         _params["deviceId"] = device_id

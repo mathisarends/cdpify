@@ -371,6 +371,13 @@ class Request:
     True when the resource request is ad-related. Experimental: this API may change or
     be removed.
     """
+    ad_provenance: AdProvenance | None = field(
+        default=None, metadata={"cdp_name": "adProvenance"}
+    )
+    """
+    The provenance of an ad resource request, if it is ad-related and provenance is
+    available. Experimental: this API may change or be removed.
+    """
 
 
 @dataclass(kw_only=True, slots=True)
