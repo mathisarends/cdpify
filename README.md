@@ -91,6 +91,52 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+### Use a hosted browser endpoint
+
+When a host supplies a complete browser-level `wss://` URL, pass it directly to
+`CdpClient`. The local `/json` endpoint in the quick start returns page URLs.
+Browser-level connections use `client.attach()` to send page commands to a
+particular target. See the [Cloudbrowser connection guide][hosted-cdp] for an
+example of a hosted endpoint and its reconnect behavior.
+
+[hosted-cdp]: https://cloudbrowser.tv/docs/connections
+
+Provide `BROWSER_CDP_URL` through your environment or secret store. Preserve the
+complete URL, including its path and query string, and keep it out of logs when
+it grants access. The example below requires a host that allows CDP browser
+context creation. It creates and disposes only a fresh context, leaving the
+browser and any existing tabs open.
+
+```python
+import asyncio
+import os
+
+from cdpify import CdpClient
+
+
+async def main() -> None:
+    async with CdpClient(os.environ["BROWSER_CDP_URL"]) as client:
+        context = await client.target.create_browser_context(dispose_on_detach=True)
+        try:
+            target = await client.target.create_target(
+                url="about:blank",
+                browser_context_id=context.browser_context_id,
+            )
+            tab = await client.attach(target.target_id)
+            result = await tab.runtime.evaluate(
+                expression="document.title = 'Temporary CDP tab'",
+                return_by_value=True,
+            )
+            print(result.result.value)
+        finally:
+            await client.target.dispose_browser_context(
+                browser_context_id=context.browser_context_id
+            )
+
+
+asyncio.run(main())
+```
+
 ## Core API at a glance
 
 Almost everything you do with `cdpify` uses these few building blocks:
