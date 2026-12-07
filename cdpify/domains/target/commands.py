@@ -21,6 +21,7 @@ from .types import (
 
 class TargetCommand(StrEnum):
     ACTIVATE_TARGET = "Target.activateTarget"
+    LOAD_TARGET = "Target.loadTarget"
     ATTACH_TO_TARGET = "Target.attachToTarget"
     ATTACH_TO_BROWSER_TARGET = "Target.attachToBrowserTarget"
     CLOSE_TARGET = "Target.closeTarget"
@@ -45,6 +46,17 @@ class TargetCommand(StrEnum):
 class ActivateTargetParams:
     """
     Activates (focuses) the target.
+    """
+
+    target_id: TargetID = field(metadata={"cdp_name": "targetId"})
+
+
+@dataclass(kw_only=True, slots=True)
+class LoadTargetParams:
+    """
+    Starts loading an unloaded tab target without focusing it and returns without
+    waiting for the load to finish. Does nothing if the tab is already loaded, is
+    loading, or crashed. Experimental: this API may change or be removed.
     """
 
     target_id: TargetID = field(metadata={"cdp_name": "targetId"})

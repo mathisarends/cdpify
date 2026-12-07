@@ -10,6 +10,8 @@ from cdpify.shared.lazy import lazy_exports
 
 if TYPE_CHECKING:
     from .commands import (
+        CloneResult,
+        FlushResult,
         GetCategoriesResult,
         GetTrackEventDescriptorResult,
         RecordClockSyncMarkerParams,
@@ -36,7 +38,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BufferUsageEvent",
+    "CloneResult",
     "DataCollectedEvent",
+    "FlushResult",
     "GetCategoriesResult",
     "GetTrackEventDescriptorResult",
     "MemoryDumpConfig",
@@ -59,7 +63,9 @@ __getattr__, __dir__ = lazy_exports(
     __name__,
     {
         "BufferUsageEvent": (".events", "BufferUsageEvent"),
+        "CloneResult": (".commands", "CloneResult"),
         "DataCollectedEvent": (".events", "DataCollectedEvent"),
+        "FlushResult": (".commands", "FlushResult"),
         "GetCategoriesResult": (".commands", "GetCategoriesResult"),
         "GetTrackEventDescriptorResult": (".commands", "GetTrackEventDescriptorResult"),
         "MemoryDumpConfig": (".types", "MemoryDumpConfig"),

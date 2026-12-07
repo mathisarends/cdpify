@@ -10,6 +10,8 @@ from cdpify.codec import _encode_value, decode_cdp
 from cdpify.executor import CommandExecutor
 
 from .commands import (
+    CloneResult,
+    FlushResult,
     GetCategoriesResult,
     GetTrackEventDescriptorResult,
     RequestMemoryDumpResult,
@@ -28,6 +30,20 @@ class Tracing:
     def __init__(self, executor: CommandExecutor) -> None:
         self._executor = executor
 
+    async def clone(
+        self,
+    ) -> CloneResult:
+        """
+        Returns a snapshot of the trace data recorded so far by the active tracing
+        session, without stopping it. Data sources are flushed before the snapshot is
+        taken. Experimental: this API may change or be removed.
+        """
+        result = await self._executor.execute(
+            method=TracingCommand.CLONE,
+            params=None,
+        )
+        return decode_cdp(CloneResult, result)
+
     async def end(
         self,
     ) -> None:
@@ -38,6 +54,21 @@ class Tracing:
             method=TracingCommand.END,
             params=None,
         )
+
+    async def flush(
+        self,
+    ) -> FlushResult:
+        """
+        Flushes the data sources of the active tracing session into its trace buffer,
+        e.g. to make data sources that only emit data when flushed (such as heap
+        profilers) take a snapshot. The flushed data is part of the trace returned by
+        `end` or `clone`. Experimental: this API may change or be removed.
+        """
+        result = await self._executor.execute(
+            method=TracingCommand.FLUSH,
+            params=None,
+        )
+        return decode_cdp(FlushResult, result)
 
     async def get_categories(
         self,

@@ -371,6 +371,13 @@ class Request:
     True when the resource request is ad-related. Experimental: this API may change or
     be removed.
     """
+    ad_provenance: AdProvenance | None = field(
+        default=None, metadata={"cdp_name": "adProvenance"}
+    )
+    """
+    The provenance of an ad resource request, if it is ad-related and provenance is
+    available. Experimental: this API may change or be removed.
+    """
 
 
 @dataclass(kw_only=True, slots=True)
@@ -2230,9 +2237,6 @@ class DeviceBoundSessionFetchResult(CDPStrEnum):
     SESSION_DELETED_DURING_REFRESH = "SessionDeletedDuringRefresh"
     CROSS_ORIGIN_REGISTRATION_SITE_NOT_INCLUDED = (
         "CrossOriginRegistrationSiteNotIncluded"
-    )
-    INVALID_PRE_PROVISIONED_KEY_INITIATOR_MISSING = (
-        "InvalidPreProvisionedKeyInitiatorMissing"
     )
     PRE_PROVISIONED_KEY_ACCESS_NOT_GRANTED = "PreProvisionedKeyAccessNotGranted"
     PRE_PROVISIONED_KEY_NOT_FOUND = "PreProvisionedKeyNotFound"

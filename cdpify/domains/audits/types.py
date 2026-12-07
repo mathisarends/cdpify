@@ -1161,6 +1161,54 @@ class LazyLoadImageIssueDetails:
     """
 
 
+@dataclass(kw_only=True, slots=True)
+class ViewportFitCoverMissingSafeAreaInsetTopIssueDetails:
+    """
+    Details for issues about a page that declares viewport-fit=cover, receives a
+    non-zero top safe-area inset (e.g. a device cutout or system status bar), but does
+    not consume env(safe-area-inset-top) anywhere in its CSS while having DOM content
+    likely to be occluded by that inset.
+    """
+
+    frame_id: page.FrameId = field(metadata={"cdp_name": "frameId"})
+    """
+    The frame that triggered the issue.
+    """
+
+
+class WebMCPToolRejectionReason(CDPStrEnum):
+    """
+    Represents the reason a set of WebMCP script tools was rejected.
+    """
+
+    UNSPECIFIED = "Unspecified"
+    SECURITY = "Security"
+    THROTTLING = "Throttling"
+    QUALITY = "Quality"
+    SCAN_PENDING = "ScanPending"
+
+
+@dataclass(kw_only=True, slots=True)
+class WebMCPToolRejectionIssueDetails:
+    """
+    Details for issues about WebMCP script tools that were rejected and not exposed to
+    an agent.
+    """
+
+    reason: WebMCPToolRejectionReason
+    """
+    Reason why the tool set was rejected.
+    """
+    tool_names: list[str] = field(metadata={"cdp_name": "toolNames"})
+    """
+    Names of the rejected tools.
+    """
+    frame_id: page.FrameId = field(metadata={"cdp_name": "frameId"})
+    """
+    The frame that declared the rejected tools.
+    """
+
+
 class InspectorIssueCode(CDPStrEnum):
     """
     A unique identifier for the type of issue. Each type may use one of the optional
@@ -1199,6 +1247,10 @@ class InspectorIssueCode(CDPStrEnum):
     EMAIL_VERIFICATION_REQUEST_ISSUE = "EmailVerificationRequestIssue"
     LAZY_LOAD_IMAGE_ISSUE = "LazyLoadImageIssue"
     WEB_INSTALL_ISSUE = "WebInstallIssue"
+    VIEWPORT_FIT_COVER_MISSING_SAFE_AREA_INSET_TOP_ISSUE = (
+        "ViewportFitCoverMissingSafeAreaInsetTopIssue"
+    )
+    WEB_MCP_TOOL_REJECTION_ISSUE = "WebMCPToolRejectionIssue"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1328,6 +1380,18 @@ class InspectorIssueDetails:
     )
     web_install_issue_details: WebInstallIssueDetails | None = field(
         default=None, metadata={"cdp_name": "webInstallIssueDetails"}
+    )
+    viewport_fit_cover_missing_safe_area_inset_top_issue_details: (
+        ViewportFitCoverMissingSafeAreaInsetTopIssueDetails | None
+    ) = field(  # noqa: E501
+        default=None,
+        metadata={"cdp_name": "viewportFitCoverMissingSafeAreaInsetTopIssueDetails"},
+    )
+    web_mcp_tool_rejection_issue_details: WebMCPToolRejectionIssueDetails | None = (
+        field(  # noqa: E501
+            default=None,
+            metadata={"cdp_name": "webMCPToolRejectionIssueDetails"},
+        )
     )
 
 
