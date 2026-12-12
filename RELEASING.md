@@ -1,6 +1,6 @@
 # Releasing cdpify
 
-The [0.6.1 release notes](CHANGELOG.md#061---2026-12-03) document the changes
+The [0.7.0 release notes](CHANGELOG.md#070---2026-12-12) document the changes
 since 0.6.0. The package version is set in `pyproject.toml` and `uv.lock`.
 
 ## Validate the release candidate
@@ -34,7 +34,7 @@ Build both distributions and validate their package metadata:
 
 ```bash
 uv build
-uvx twine check --strict dist/cdpify-0.6.1-py3-none-any.whl dist/cdpify-0.6.1.tar.gz
+uvx twine check --strict dist/cdpify-0.7.0-py3-none-any.whl dist/cdpify-0.7.0.tar.gz
 ```
 
 Smoke-test the wheel from outside the source checkout in a clean environment.
@@ -52,27 +52,27 @@ The [PyPI publishing settings](https://pypi.org/manage/project/cdpify/settings/p
 must trust the `release.yaml` workflow from `mathisarends/cdpify` in the `pypi`
 environment. GitHub Actions uses that identity to publish the distributions.
 
-1. Review the 0.6.1 changelog against the changes since `v0.6.0`.
+1. Review the 0.7.0 changelog against the changes since `v0.6.0`.
 2. Confirm the changelog heading uses the publication date (`YYYY-MM-DD`)
    and this checklist links to it. Commit the release changes and merge them
    into `main` after CI passes.
 3. Rebuild and validate both distributions from that exact commit. Use the
-   explicit 0.6.1 filenames so older files in `dist/` are excluded.
+   explicit 0.7.0 filenames so older files in `dist/` are excluded.
 4. Tag the validated commit and push the tag:
 
    ```bash
-   git tag -a v0.6.1 -m "Release 0.6.1"
-   git push origin v0.6.1
+   git tag -a v0.7.0 -m "Release 0.7.0"
+   git push origin v0.7.0
    ```
 
-5. Confirm the **Publish to PyPI** workflow for `v0.6.1` succeeds and both
+5. Confirm the **Publish to PyPI** workflow for `v0.7.0` succeeds and both
    distributions appear on PyPI. To retry with an updated workflow, dispatch
    it from `main` for the same tag:
 
    ```bash
-   gh workflow run release.yaml --ref main -f tag=v0.6.1
+   gh workflow run release.yaml --ref main -f tag=v0.7.0
    ```
 
-6. Create a GitHub release for `v0.6.1` using the changelog's 0.6.1 section as
+6. Create a GitHub release for `v0.7.0` using the changelog's 0.7.0 section as
    release notes. Verify the installed version from PyPI in a clean environment
-   with `pip install "cdpify[websocket]==0.6.1"`.
+   with `pip install "cdpify[websocket]==0.7.0"`.
