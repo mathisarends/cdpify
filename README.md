@@ -1,206 +1,123 @@
 # cdpify
 
-**Fully typed, Pythonic access to the Chrome DevTools Protocol.**
+[![PyPI version](https://img.shields.io/pypi/v/cdpify?style=for-the-badge&logo=pypi&logoColor=white&color=3776AB)](https://pypi.org/project/cdpify/)
+[![Python versions](https://img.shields.io/pypi/pyversions/cdpify?style=for-the-badge&logo=python&logoColor=white&color=3776AB)](https://pypi.org/project/cdpify/)
+[![CI status](https://img.shields.io/github/actions/workflow/status/mathisarends/cdpify/ci.yaml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mathisarends/cdpify/actions/workflows/ci.yaml)
 
-The Chrome DevTools Protocol (CDP) is a JSON-over-WebSocket API with hundreds
-of commands and events. `cdpify` generates a typed Python API from the official
-specification: every command is a method, every parameter a keyword argument,
-every result and event a dataclass, and your editor knows all of them.
+A typed, async Python client for the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/).
+Open tabs, inspect network traffic and capture screenshots from Python.
+cdpify generates methods, result dataclasses and events from the protocol
+specification, so your editor can suggest commands and show their parameters
+as you type.
 
-**Raw CDP:** hand-built JSON, string keys, untyped results.
+Python **3.12+**. The core has no required dependencies. The `websocket` extra
+connects to Chrome or Chromium, and `orjson` speeds up JSON encoding and decoding.
 
-```python
-await ws.send(json.dumps({
-    "id": 1,
-    "method": "Runtime.evaluate",
-    "params": {"expression": "document.title", "returnByValue": True},
-}))
-title = json.loads(await ws.recv())["result"]["result"]["value"]
-```
+## Take a screenshot
 
-**cdpify:** one typed, autocompleted call.
-
-```python
-result = await connection.runtime.evaluate(
-    expression="document.title",
-    return_by_value=True,
-)
-title = result.result.value
-```
-
-## Why cdpify?
-
-- **Typed end to end.** Arguments, results, events and nested protocol types
-  are generated dataclasses, enums and aliases. Autocomplete, hover docs and
-  Pyright/mypy checks work out of the box.
-- **Pythonic.** `snake_case` names, keyword arguments, `async with`,
-  `async for`, `StrEnum`s and regular exceptions. `cdpify` converts to and from
-  the `camelCase` wire format for you.
-- **Complete.** All 59 CDP domains, regenerated weekly from upstream Chrome.
-  The spec's descriptions, units and deprecation markers land in the
-  docstrings.
-- **Lean.** No required dependencies; the WebSocket transport and `orjson`
-  speedups are optional extras.
-
-## Installation
+Install cdpify with WebSocket support.
 
 ```bash
 pip install "cdpify[websocket]"
 ```
 
-Requires Python 3.12+. Add the `orjson` extra for faster JSON
-(`pip install "cdpify[websocket,orjson]"`).
-
-Upgrading from 0.6.x? See the [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md#06x--unreleased).
-
-## Quick start
-
-Start Chrome with remote debugging enabled:
+Start Chrome with remote debugging enabled and a separate profile. Leave it
+running. Use this command on Linux or follow the
+[macOS and Windows instructions](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md#start-a-browser).
 
 ```bash
-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/cdpify-profile
+google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/cdpify-profile
 ```
 
-Then connect to a tab and drive it:
+Save the script below as `screenshot.py` and run `python screenshot.py` in
+another terminal. It opens the Python documentation in a new tab, waits for
+the page to load and saves **`desktop.png`** in the current directory.
+
+> **Using 0.6.x from PyPI?** Replace the `CdpConnection` import below with
+> `from cdpify import CdpClient as CdpConnection`. The
+> [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md)
+> explains the change.
 
 ```python
 import asyncio
+import base64
 import json
+from pathlib import Path
 from urllib.request import urlopen
 
 from cdpify import CdpConnection
 from cdpify.domains.page import LoadEventFiredEvent
 
 
-def page_url() -> str:
-    with urlopen("http://localhost:9222/json") as response:
-        targets = json.load(response)
-    return next(t["webSocketDebuggerUrl"] for t in targets if t["type"] == "page")
-
-
 async def main() -> None:
-    async with CdpConnection(page_url()) as connection:
-        await connection.page.enable()
-        async with connection.listen(LoadEventFiredEvent) as loaded:
-            await connection.page.navigate(url="https://example.com")
+    with urlopen("http://127.0.0.1:9222/json/version", timeout=5) as response:
+        browser_url = json.load(response)["webSocketDebuggerUrl"]
+
+    async with CdpConnection(browser_url) as browser:
+        target = await browser.target.create_target(url="about:blank")
+        tab = await browser.attach(target.target_id)
+
+        await tab.page.enable()
+        async with tab.listen(LoadEventFiredEvent) as loaded:
+            navigation = await tab.page.navigate(url="https://docs.python.org/3/")
+            if navigation.error_text:
+                raise RuntimeError(navigation.error_text)
             await loaded.next(timeout_seconds=10)
 
-        result = await connection.runtime.evaluate(
-            expression="document.title",
-            return_by_value=True,
-        )
-        print(result.result.value)
+        screenshot = await tab.page.capture_screenshot(format="png")
+        Path("desktop.png").write_bytes(base64.b64decode(screenshot.data))
 
 
 asyncio.run(main())
 ```
 
-## Core API at a glance
+Chrome publishes its WebSocket URL at `/json/version`. `CdpConnection` opens
+that socket, and `browser.attach()` returns a `CdpClient` for one tab. You
+can switch tabs without changing which page the script captures.
 
-A `CdpConnection` owns the WebSocket. A direct page connection can run page
-commands immediately. On a browser connection, use `attach(target_id)` to
-get a `CdpClient` bound to one session. Both expose the same generated domains,
-raw commands and scoped event streams.
+`page.enable()` turns on page events. The script starts listening **before**
+it calls `navigate()` because a fast page can finish loading before that call
+returns. Chrome sends the screenshot as a Base64 string, so the last line
+inside the block decodes `screenshot.data` into PNG bytes.
 
-| You want to… | API |
+## Try a mobile viewport
+
+Add this call just before `await tab.page.enable()` at the same indentation
+level. Change `desktop.png` to `mobile.png` and run the script again.
+
+```python
+await tab.emulation.set_device_metrics_override(
+    width=390,
+    height=844,
+    device_scale_factor=1,
+    mobile=True,
+)
+```
+
+Open the two images side by side. In **`mobile.png`**, the documentation links
+stack in a single column. With a device scale factor of 1, each CSS pixel
+maps to one image pixel, giving you a **390 × 844** screenshot.
+
+You can translate commands from the CDP reference the same way across all 59
+domains. Chrome's `Emulation.setDeviceMetricsOverride` becomes
+`tab.emulation.set_device_metrics_override()`, and `deviceScaleFactor` becomes
+`device_scale_factor`.
+
+## Explore cdpify
+
+| Task | Guide |
 | --- | --- |
-| Connect | `async with CdpConnection(ws_url) as connection:` |
-| Send a command | `await connection.<domain>.<command>(**params)`, e.g. `connection.page.navigate(url=...)` |
-| Wait for one event | `async with connection.listen(Event) as sub:` … `await sub.next(timeout_seconds=10)` |
-| Stream events | `async for event in connection.listen(Event):` |
-| Attach to a target | `tab = await connection.attach(target_id)` |
-| Use an existing session | `tab = connection.for_session(session_id)` |
-| Bring a tab to the front | `await tab.page.bring_to_front()` |
-| Release one session | `await tab.detach()` |
-| Limit how long a call may take | `async with asyncio.timeout(5):` |
-| Call something not in the spec | `await connection.execute("Domain.method", {...})` |
+| Connect to an existing tab and run JavaScript | [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md) |
+| Wait for a page load or stream network requests | [Events](https://github.com/mathisarends/cdpify/blob/main/docs/02-events.md) |
+| Drive several tabs over one connection | [Multiple targets](https://github.com/mathisarends/cdpify/blob/main/docs/03-sessions.md) |
+| Set deadlines and handle failed commands | [Timeouts and errors](https://github.com/mathisarends/cdpify/blob/main/docs/04-timeouts-and-errors.md) |
+| Tune buffering or bring your own transport | [Configuration and transports](https://github.com/mathisarends/cdpify/blob/main/docs/05-configuration-and-transports.md) |
+| Extract links, capture console output or mock an API | [Cookbook](https://github.com/mathisarends/cdpify/blob/main/docs/cookbook.md) |
 
-### Commands
+Browse the [runnable examples](https://github.com/mathisarends/cdpify/tree/main/examples)
+or see the [development guide](https://github.com/mathisarends/cdpify/blob/main/docs/development.md)
+to run tests and regenerate the client. Check the
+[changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md) before upgrading.
 
-Domains are properties, commands are methods, results are dataclasses:
-
-```python
-document = await connection.dom.get_document()
-heading = await connection.dom.query_selector(node_id=document.root.node_id, selector="h1")
-html = await connection.dom.get_outer_html(node_id=heading.node_id)
-print(html.outer_html)
-```
-
-### Events
-
-Subscribe with a generated event class and iterate. Subscriptions buffer from
-the moment they are created, so subscribe first and then trigger the event:
-
-```python
-from cdpify.domains.page import LoadEventFiredEvent
-
-await connection.page.enable()
-async with connection.listen(LoadEventFiredEvent) as loaded:
-    await connection.page.navigate(url="https://example.com")
-    await loaded.next(timeout_seconds=10)
-```
-
-```python
-from cdpify.domains.network import ResponseReceivedEvent
-
-await connection.network.enable()
-async for event in connection.listen(ResponseReceivedEvent):
-    print(event.response.status, event.response.url)
-```
-
-### Multiple tabs
-
-Use the browser WebSocket URL from `/json/version` to control several tabs.
-Each client keeps its own route when the foreground tab changes.
-
-```python
-async with CdpConnection(browser_url) as connection:
-    a = await connection.target.create_target(url="about:blank")
-    b = await connection.target.create_target(url="about:blank")
-    first = await connection.attach(a.target_id)
-    second = await connection.attach(b.target_id)
-
-    await second.page.bring_to_front()
-    title = await first.runtime.evaluate(expression="document.title")
-    await first.page.bring_to_front()
-    await second.detach()  # The second tab stays open.
-```
-
-### Errors
-
-Failures are ordinary exceptions:
-
-```python
-from cdpify import CDPCommandError
-
-try:
-    await connection.dom.query_selector(node_id=-1, selector="h1")
-except CDPCommandError as error:
-    print(error.method, error.code, error.message)
-```
-
-## Documentation
-
-The docs are a learning path: each level builds on the previous one.
-
-| Level | Guide | You learn |
-| --- | --- | --- |
-| 1 | [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md) | Connecting, commands, naming, enums, types |
-| 2 | [Events](https://github.com/mathisarends/cdpify/blob/main/docs/02-events.md) | Subscriptions, timeouts, scopes, buffering |
-| 3 | [Multiple targets](https://github.com/mathisarends/cdpify/blob/main/docs/03-sessions.md) | Attaching to tabs, sessions, concurrency |
-| 4 | [Timeouts and errors](https://github.com/mathisarends/cdpify/blob/main/docs/04-timeouts-and-errors.md) | Deadlines, error types, decoding, `UNSET` |
-| 5 | [Configuration and transports](https://github.com/mathisarends/cdpify/blob/main/docs/05-configuration-and-transports.md) | All connection options, custom transports |
-| ★ | [Cookbook](https://github.com/mathisarends/cdpify/blob/main/docs/cookbook.md) | Complete recipes, from screenshots to request interception |
-
-See also the [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md),
-[development guide](https://github.com/mathisarends/cdpify/blob/main/docs/development.md),
-runnable [examples](https://github.com/mathisarends/cdpify/tree/main/examples)
-and the [changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md).
-
-## Resources
-
-- [Chrome DevTools Protocol reference](https://chromedevtools.github.io/devtools-protocol/)
-- [CDP specification repository](https://github.com/ChromeDevTools/devtools-protocol)
-
-The code-generation approach was inspired by
-[`cdp-use`](https://github.com/browser-use/cdp-use).
+cdpify generates its API from the [official CDP specification](https://github.com/ChromeDevTools/devtools-protocol).
+The code generator was inspired by [`cdp-use`](https://github.com/browser-use/cdp-use).
