@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from cdpify import CdpClient, CDPTimeoutError
+from cdpify import CdpConnection, CDPTimeoutError
 from cdpify.executor import BoundCommandExecutor
 
 
@@ -23,16 +23,15 @@ class SlowTransport:
 @pytest.mark.parametrize("scope", ["root", "session", "raw", "raw_session"])
 async def test_client_deadline_enforces_custom_transports(scope) -> None:
     transport = SlowTransport()
-    client = CdpClient(transport=transport, default_timeout_seconds=0.01)
+    client = CdpConnection(transport=transport, default_timeout_seconds=0.01)
     with pytest.raises(CDPTimeoutError):
         if scope == "root":
             await client.runtime.enable()
         elif scope == "session":
-            await client.bind_session("S1").runtime.enable()
+            await client.for_session("S1").runtime.enable()
         else:
-            await client.execute(
-                "Runtime.enable", session_id="S1" if scope == "raw_session" else None
-            )
+            sender = client.for_session("S1") if scope == "raw_session" else client
+            await sender.execute("Runtime.enable")
     assert transport.cancelled
     assert transport.timeout_seconds is None
 

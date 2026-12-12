@@ -5,7 +5,7 @@ from typing import ClassVar
 import pytest
 
 from cdpify import (
-    CdpClient,
+    CdpConnection,
     CDPEventOverflowError,
     CDPStreamClosedError,
     TransportEvent,
@@ -72,7 +72,7 @@ async def test_overflow_does_not_block_websocket_command_response() -> None:
 
     async with serve(respond, "127.0.0.1", 0) as server:
         url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
-        async with CdpClient(url, max_queue_size=1) as client:
+        async with CdpConnection(url, max_queue_size=1) as client:
             events = client.listen_raw()
             assert await client.execute("Test.command", timeout_seconds=1) == {}
             with pytest.raises(CDPEventOverflowError):

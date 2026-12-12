@@ -8,15 +8,15 @@ from .unset import UNSET, UnsetType
 
 
 class CommandExecutor(Protocol):
-    """Execute CDP commands within an already selected routing context."""
+    """The two keywords a generated domain passes to its executor."""
 
     async def execute(
         self,
+        *,
         method: str,
-        params: dict[str, Any] | None = None,
-        timeout_seconds: float | None = None,
+        params: dict[str, Any] | None,
     ) -> dict[str, Any]:
-        """Send a command with a deadline in seconds and return its wire result."""
+        """Send a command on the selected route and return its wire result."""
         ...
 
 

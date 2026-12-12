@@ -5,431 +5,556 @@
 from __future__ import annotations
 
 from functools import cached_property
+from importlib import import_module
 from typing import TYPE_CHECKING
 
+from cdpify.executor import CommandExecutor
+
 if TYPE_CHECKING:
-    from cdpify.executor import CommandExecutor
 
-    from .accessibility import Accessibility
-    from .ads import Ads
-    from .animation import Animation
-    from .audits import Audits
-    from .autofill import Autofill
-    from .background_service import BackgroundService
-    from .bluetooth_emulation import BluetoothEmulation
-    from .browser import Browser
-    from .cache_storage import CacheStorage
-    from .cast import Cast
-    from .console import Console
-    from .crash_report_context import CrashReportContext
-    from .css import CSS
-    from .debugger import Debugger
-    from .device_access import DeviceAccess
-    from .device_orientation import DeviceOrientation
-    from .digital_credentials import DigitalCredentials
-    from .dom import DOM
-    from .dom_debugger import DOMDebugger
-    from .dom_snapshot import DOMSnapshot
-    from .dom_storage import DOMStorage
-    from .emulation import Emulation
-    from .event_breakpoints import EventBreakpoints
-    from .extensions import Extensions
-    from .fed_cm import FedCm
-    from .fetch import Fetch
-    from .file_system import FileSystem
-    from .find_in_page import FindInPage
-    from .headless_experimental import HeadlessExperimental
-    from .heap_profiler import HeapProfiler
-    from .indexed_db import IndexedDB
-    from .input import Input
-    from .inspector import Inspector
-    from .io import IO
-    from .layer_tree import LayerTree
-    from .log import Log
-    from .media import Media
-    from .memory import Memory
-    from .network import Network
-    from .overlay import Overlay
-    from .page import Page
-    from .performance import Performance
-    from .performance_timeline import PerformanceTimeline
-    from .preload import Preload
-    from .profiler import Profiler
-    from .pwa import PWA
-    from .runtime import Runtime
-    from .schema import Schema
-    from .security import Security
-    from .service_worker import ServiceWorker
-    from .smart_card_emulation import SmartCardEmulation
-    from .storage import Storage
-    from .system_info import SystemInfo
-    from .target import Target
-    from .tethering import Tethering
-    from .tracing import Tracing
-    from .web_audio import WebAudio
-    from .web_authn import WebAuthn
-    from .web_mcp import WebMCP
+    class _Domains:
+        from .accessibility import Accessibility as Accessibility
+        from .ads import Ads as Ads
+        from .animation import Animation as Animation
+        from .audits import Audits as Audits
+        from .autofill import Autofill as Autofill
+        from .background_service import BackgroundService as BackgroundService
+        from .bluetooth_emulation import BluetoothEmulation as BluetoothEmulation
+        from .browser import Browser as Browser
+        from .cache_storage import CacheStorage as CacheStorage
+        from .cast import Cast as Cast
+        from .console import Console as Console
+        from .crash_report_context import CrashReportContext as CrashReportContext
+        from .css import CSS as CSS
+        from .debugger import Debugger as Debugger
+        from .device_access import DeviceAccess as DeviceAccess
+        from .device_orientation import DeviceOrientation as DeviceOrientation
+        from .digital_credentials import DigitalCredentials as DigitalCredentials
+        from .dom import DOM as DOM
+        from .dom_debugger import DOMDebugger as DOMDebugger
+        from .dom_snapshot import DOMSnapshot as DOMSnapshot
+        from .dom_storage import DOMStorage as DOMStorage
+        from .emulation import Emulation as Emulation
+        from .event_breakpoints import EventBreakpoints as EventBreakpoints
+        from .extensions import Extensions as Extensions
+        from .fed_cm import FedCm as FedCm
+        from .fetch import Fetch as Fetch
+        from .file_system import FileSystem as FileSystem
+        from .find_in_page import FindInPage as FindInPage
+        from .headless_experimental import HeadlessExperimental as HeadlessExperimental
+        from .heap_profiler import HeapProfiler as HeapProfiler
+        from .indexed_db import IndexedDB as IndexedDB
+        from .input import Input as Input
+        from .inspector import Inspector as Inspector
+        from .io import IO as IO
+        from .layer_tree import LayerTree as LayerTree
+        from .log import Log as Log
+        from .media import Media as Media
+        from .memory import Memory as Memory
+        from .network import Network as Network
+        from .overlay import Overlay as Overlay
+        from .page import Page as Page
+        from .performance import Performance as Performance
+        from .performance_timeline import PerformanceTimeline as PerformanceTimeline
+        from .preload import Preload as Preload
+        from .profiler import Profiler as Profiler
+        from .pwa import PWA as PWA
+        from .runtime import Runtime as Runtime
+        from .schema import Schema as Schema
+        from .security import Security as Security
+        from .service_worker import ServiceWorker as ServiceWorker
+        from .smart_card_emulation import SmartCardEmulation as SmartCardEmulation
+        from .storage import Storage as Storage
+        from .system_info import SystemInfo as SystemInfo
+        from .target import Target as Target
+        from .tethering import Tethering as Tethering
+        from .tracing import Tracing as Tracing
+        from .web_audio import WebAudio as WebAudio
+        from .web_authn import WebAuthn as WebAuthn
+        from .web_mcp import WebMCP as WebMCP
+else:
+    # Resolve type hints through this package's lazy exports, even for custom output.
+    _Domains = import_module(__spec__.parent)
 
 
-class DomainAccessors:
-    """Generated domain API mixed into executor-backed objects.
+class DomainAccessors[ExecutorT: CommandExecutor]:
+    """Read-only domains bound to one executor.
 
-    Each domain module is imported on first access to keep ``import cdpify``
-    fast; the resulting domain object is cached per instance.
+    The domains package resolves each class on first access. Cache each
+    instance privately so a public assignment cannot change its route.
     """
 
-    _executor: CommandExecutor
+    def __init__(self, executor: ExecutorT) -> None:
+        self._executor = executor
+
+    @property
+    def accessibility(self) -> _Domains.Accessibility:
+        return self._accessibility
 
     @cached_property
-    def accessibility(self) -> Accessibility:
-        from .accessibility import Accessibility
+    def _accessibility(self) -> _Domains.Accessibility:
+        return _Domains.Accessibility(self._executor)
 
-        return Accessibility(self._executor)
-
-    @cached_property
-    def ads(self) -> Ads:
-        from .ads import Ads
-
-        return Ads(self._executor)
+    @property
+    def ads(self) -> _Domains.Ads:
+        return self._ads
 
     @cached_property
-    def animation(self) -> Animation:
-        from .animation import Animation
+    def _ads(self) -> _Domains.Ads:
+        return _Domains.Ads(self._executor)
 
-        return Animation(self._executor)
-
-    @cached_property
-    def audits(self) -> Audits:
-        from .audits import Audits
-
-        return Audits(self._executor)
+    @property
+    def animation(self) -> _Domains.Animation:
+        return self._animation
 
     @cached_property
-    def autofill(self) -> Autofill:
-        from .autofill import Autofill
+    def _animation(self) -> _Domains.Animation:
+        return _Domains.Animation(self._executor)
 
-        return Autofill(self._executor)
-
-    @cached_property
-    def background_service(self) -> BackgroundService:
-        from .background_service import BackgroundService
-
-        return BackgroundService(self._executor)
+    @property
+    def audits(self) -> _Domains.Audits:
+        return self._audits
 
     @cached_property
-    def bluetooth_emulation(self) -> BluetoothEmulation:
-        from .bluetooth_emulation import BluetoothEmulation
+    def _audits(self) -> _Domains.Audits:
+        return _Domains.Audits(self._executor)
 
-        return BluetoothEmulation(self._executor)
-
-    @cached_property
-    def browser(self) -> Browser:
-        from .browser import Browser
-
-        return Browser(self._executor)
+    @property
+    def autofill(self) -> _Domains.Autofill:
+        return self._autofill
 
     @cached_property
-    def css(self) -> CSS:
-        from .css import CSS
+    def _autofill(self) -> _Domains.Autofill:
+        return _Domains.Autofill(self._executor)
 
-        return CSS(self._executor)
-
-    @cached_property
-    def cache_storage(self) -> CacheStorage:
-        from .cache_storage import CacheStorage
-
-        return CacheStorage(self._executor)
+    @property
+    def background_service(self) -> _Domains.BackgroundService:
+        return self._background_service
 
     @cached_property
-    def cast(self) -> Cast:
-        from .cast import Cast
+    def _background_service(self) -> _Domains.BackgroundService:
+        return _Domains.BackgroundService(self._executor)
 
-        return Cast(self._executor)
-
-    @cached_property
-    def crash_report_context(self) -> CrashReportContext:
-        from .crash_report_context import CrashReportContext
-
-        return CrashReportContext(self._executor)
+    @property
+    def bluetooth_emulation(self) -> _Domains.BluetoothEmulation:
+        return self._bluetooth_emulation
 
     @cached_property
-    def dom(self) -> DOM:
-        from .dom import DOM
+    def _bluetooth_emulation(self) -> _Domains.BluetoothEmulation:
+        return _Domains.BluetoothEmulation(self._executor)
 
-        return DOM(self._executor)
-
-    @cached_property
-    def dom_debugger(self) -> DOMDebugger:
-        from .dom_debugger import DOMDebugger
-
-        return DOMDebugger(self._executor)
+    @property
+    def browser(self) -> _Domains.Browser:
+        return self._browser
 
     @cached_property
-    def dom_snapshot(self) -> DOMSnapshot:
-        from .dom_snapshot import DOMSnapshot
+    def _browser(self) -> _Domains.Browser:
+        return _Domains.Browser(self._executor)
 
-        return DOMSnapshot(self._executor)
-
-    @cached_property
-    def dom_storage(self) -> DOMStorage:
-        from .dom_storage import DOMStorage
-
-        return DOMStorage(self._executor)
+    @property
+    def css(self) -> _Domains.CSS:
+        return self._css
 
     @cached_property
-    def device_access(self) -> DeviceAccess:
-        from .device_access import DeviceAccess
+    def _css(self) -> _Domains.CSS:
+        return _Domains.CSS(self._executor)
 
-        return DeviceAccess(self._executor)
-
-    @cached_property
-    def device_orientation(self) -> DeviceOrientation:
-        from .device_orientation import DeviceOrientation
-
-        return DeviceOrientation(self._executor)
+    @property
+    def cache_storage(self) -> _Domains.CacheStorage:
+        return self._cache_storage
 
     @cached_property
-    def digital_credentials(self) -> DigitalCredentials:
-        from .digital_credentials import DigitalCredentials
+    def _cache_storage(self) -> _Domains.CacheStorage:
+        return _Domains.CacheStorage(self._executor)
 
-        return DigitalCredentials(self._executor)
-
-    @cached_property
-    def emulation(self) -> Emulation:
-        from .emulation import Emulation
-
-        return Emulation(self._executor)
+    @property
+    def cast(self) -> _Domains.Cast:
+        return self._cast
 
     @cached_property
-    def event_breakpoints(self) -> EventBreakpoints:
-        from .event_breakpoints import EventBreakpoints
+    def _cast(self) -> _Domains.Cast:
+        return _Domains.Cast(self._executor)
 
-        return EventBreakpoints(self._executor)
-
-    @cached_property
-    def extensions(self) -> Extensions:
-        from .extensions import Extensions
-
-        return Extensions(self._executor)
+    @property
+    def crash_report_context(self) -> _Domains.CrashReportContext:
+        return self._crash_report_context
 
     @cached_property
-    def fed_cm(self) -> FedCm:
-        from .fed_cm import FedCm
+    def _crash_report_context(self) -> _Domains.CrashReportContext:
+        return _Domains.CrashReportContext(self._executor)
 
-        return FedCm(self._executor)
-
-    @cached_property
-    def fetch(self) -> Fetch:
-        from .fetch import Fetch
-
-        return Fetch(self._executor)
+    @property
+    def dom(self) -> _Domains.DOM:
+        return self._dom
 
     @cached_property
-    def file_system(self) -> FileSystem:
-        from .file_system import FileSystem
+    def _dom(self) -> _Domains.DOM:
+        return _Domains.DOM(self._executor)
 
-        return FileSystem(self._executor)
-
-    @cached_property
-    def find_in_page(self) -> FindInPage:
-        from .find_in_page import FindInPage
-
-        return FindInPage(self._executor)
+    @property
+    def dom_debugger(self) -> _Domains.DOMDebugger:
+        return self._dom_debugger
 
     @cached_property
-    def headless_experimental(self) -> HeadlessExperimental:
-        from .headless_experimental import HeadlessExperimental
+    def _dom_debugger(self) -> _Domains.DOMDebugger:
+        return _Domains.DOMDebugger(self._executor)
 
-        return HeadlessExperimental(self._executor)
-
-    @cached_property
-    def io(self) -> IO:
-        from .io import IO
-
-        return IO(self._executor)
+    @property
+    def dom_snapshot(self) -> _Domains.DOMSnapshot:
+        return self._dom_snapshot
 
     @cached_property
-    def indexed_db(self) -> IndexedDB:
-        from .indexed_db import IndexedDB
+    def _dom_snapshot(self) -> _Domains.DOMSnapshot:
+        return _Domains.DOMSnapshot(self._executor)
 
-        return IndexedDB(self._executor)
-
-    @cached_property
-    def input(self) -> Input:
-        from .input import Input
-
-        return Input(self._executor)
+    @property
+    def dom_storage(self) -> _Domains.DOMStorage:
+        return self._dom_storage
 
     @cached_property
-    def inspector(self) -> Inspector:
-        from .inspector import Inspector
+    def _dom_storage(self) -> _Domains.DOMStorage:
+        return _Domains.DOMStorage(self._executor)
 
-        return Inspector(self._executor)
-
-    @cached_property
-    def layer_tree(self) -> LayerTree:
-        from .layer_tree import LayerTree
-
-        return LayerTree(self._executor)
+    @property
+    def device_access(self) -> _Domains.DeviceAccess:
+        return self._device_access
 
     @cached_property
-    def log(self) -> Log:
-        from .log import Log
+    def _device_access(self) -> _Domains.DeviceAccess:
+        return _Domains.DeviceAccess(self._executor)
 
-        return Log(self._executor)
-
-    @cached_property
-    def media(self) -> Media:
-        from .media import Media
-
-        return Media(self._executor)
+    @property
+    def device_orientation(self) -> _Domains.DeviceOrientation:
+        return self._device_orientation
 
     @cached_property
-    def memory(self) -> Memory:
-        from .memory import Memory
+    def _device_orientation(self) -> _Domains.DeviceOrientation:
+        return _Domains.DeviceOrientation(self._executor)
 
-        return Memory(self._executor)
-
-    @cached_property
-    def network(self) -> Network:
-        from .network import Network
-
-        return Network(self._executor)
+    @property
+    def digital_credentials(self) -> _Domains.DigitalCredentials:
+        return self._digital_credentials
 
     @cached_property
-    def overlay(self) -> Overlay:
-        from .overlay import Overlay
+    def _digital_credentials(self) -> _Domains.DigitalCredentials:
+        return _Domains.DigitalCredentials(self._executor)
 
-        return Overlay(self._executor)
-
-    @cached_property
-    def pwa(self) -> PWA:
-        from .pwa import PWA
-
-        return PWA(self._executor)
+    @property
+    def emulation(self) -> _Domains.Emulation:
+        return self._emulation
 
     @cached_property
-    def page(self) -> Page:
-        from .page import Page
+    def _emulation(self) -> _Domains.Emulation:
+        return _Domains.Emulation(self._executor)
 
-        return Page(self._executor)
-
-    @cached_property
-    def performance(self) -> Performance:
-        from .performance import Performance
-
-        return Performance(self._executor)
+    @property
+    def event_breakpoints(self) -> _Domains.EventBreakpoints:
+        return self._event_breakpoints
 
     @cached_property
-    def performance_timeline(self) -> PerformanceTimeline:
-        from .performance_timeline import PerformanceTimeline
+    def _event_breakpoints(self) -> _Domains.EventBreakpoints:
+        return _Domains.EventBreakpoints(self._executor)
 
-        return PerformanceTimeline(self._executor)
-
-    @cached_property
-    def preload(self) -> Preload:
-        from .preload import Preload
-
-        return Preload(self._executor)
+    @property
+    def extensions(self) -> _Domains.Extensions:
+        return self._extensions
 
     @cached_property
-    def security(self) -> Security:
-        from .security import Security
+    def _extensions(self) -> _Domains.Extensions:
+        return _Domains.Extensions(self._executor)
 
-        return Security(self._executor)
-
-    @cached_property
-    def service_worker(self) -> ServiceWorker:
-        from .service_worker import ServiceWorker
-
-        return ServiceWorker(self._executor)
+    @property
+    def fed_cm(self) -> _Domains.FedCm:
+        return self._fed_cm
 
     @cached_property
-    def smart_card_emulation(self) -> SmartCardEmulation:
-        from .smart_card_emulation import SmartCardEmulation
+    def _fed_cm(self) -> _Domains.FedCm:
+        return _Domains.FedCm(self._executor)
 
-        return SmartCardEmulation(self._executor)
-
-    @cached_property
-    def storage(self) -> Storage:
-        from .storage import Storage
-
-        return Storage(self._executor)
+    @property
+    def fetch(self) -> _Domains.Fetch:
+        return self._fetch
 
     @cached_property
-    def system_info(self) -> SystemInfo:
-        from .system_info import SystemInfo
+    def _fetch(self) -> _Domains.Fetch:
+        return _Domains.Fetch(self._executor)
 
-        return SystemInfo(self._executor)
-
-    @cached_property
-    def target(self) -> Target:
-        from .target import Target
-
-        return Target(self._executor)
+    @property
+    def file_system(self) -> _Domains.FileSystem:
+        return self._file_system
 
     @cached_property
-    def tethering(self) -> Tethering:
-        from .tethering import Tethering
+    def _file_system(self) -> _Domains.FileSystem:
+        return _Domains.FileSystem(self._executor)
 
-        return Tethering(self._executor)
-
-    @cached_property
-    def tracing(self) -> Tracing:
-        from .tracing import Tracing
-
-        return Tracing(self._executor)
+    @property
+    def find_in_page(self) -> _Domains.FindInPage:
+        return self._find_in_page
 
     @cached_property
-    def web_audio(self) -> WebAudio:
-        from .web_audio import WebAudio
+    def _find_in_page(self) -> _Domains.FindInPage:
+        return _Domains.FindInPage(self._executor)
 
-        return WebAudio(self._executor)
-
-    @cached_property
-    def web_authn(self) -> WebAuthn:
-        from .web_authn import WebAuthn
-
-        return WebAuthn(self._executor)
+    @property
+    def headless_experimental(self) -> _Domains.HeadlessExperimental:
+        return self._headless_experimental
 
     @cached_property
-    def web_mcp(self) -> WebMCP:
-        from .web_mcp import WebMCP
+    def _headless_experimental(self) -> _Domains.HeadlessExperimental:
+        return _Domains.HeadlessExperimental(self._executor)
 
-        return WebMCP(self._executor)
-
-    @cached_property
-    def console(self) -> Console:
-        from .console import Console
-
-        return Console(self._executor)
+    @property
+    def io(self) -> _Domains.IO:
+        return self._io
 
     @cached_property
-    def debugger(self) -> Debugger:
-        from .debugger import Debugger
+    def _io(self) -> _Domains.IO:
+        return _Domains.IO(self._executor)
 
-        return Debugger(self._executor)
-
-    @cached_property
-    def heap_profiler(self) -> HeapProfiler:
-        from .heap_profiler import HeapProfiler
-
-        return HeapProfiler(self._executor)
+    @property
+    def indexed_db(self) -> _Domains.IndexedDB:
+        return self._indexed_db
 
     @cached_property
-    def profiler(self) -> Profiler:
-        from .profiler import Profiler
+    def _indexed_db(self) -> _Domains.IndexedDB:
+        return _Domains.IndexedDB(self._executor)
 
-        return Profiler(self._executor)
-
-    @cached_property
-    def runtime(self) -> Runtime:
-        from .runtime import Runtime
-
-        return Runtime(self._executor)
+    @property
+    def input(self) -> _Domains.Input:
+        return self._input
 
     @cached_property
-    def schema(self) -> Schema:
-        from .schema import Schema
+    def _input(self) -> _Domains.Input:
+        return _Domains.Input(self._executor)
 
-        return Schema(self._executor)
+    @property
+    def inspector(self) -> _Domains.Inspector:
+        return self._inspector
+
+    @cached_property
+    def _inspector(self) -> _Domains.Inspector:
+        return _Domains.Inspector(self._executor)
+
+    @property
+    def layer_tree(self) -> _Domains.LayerTree:
+        return self._layer_tree
+
+    @cached_property
+    def _layer_tree(self) -> _Domains.LayerTree:
+        return _Domains.LayerTree(self._executor)
+
+    @property
+    def log(self) -> _Domains.Log:
+        return self._log
+
+    @cached_property
+    def _log(self) -> _Domains.Log:
+        return _Domains.Log(self._executor)
+
+    @property
+    def media(self) -> _Domains.Media:
+        return self._media
+
+    @cached_property
+    def _media(self) -> _Domains.Media:
+        return _Domains.Media(self._executor)
+
+    @property
+    def memory(self) -> _Domains.Memory:
+        return self._memory
+
+    @cached_property
+    def _memory(self) -> _Domains.Memory:
+        return _Domains.Memory(self._executor)
+
+    @property
+    def network(self) -> _Domains.Network:
+        return self._network
+
+    @cached_property
+    def _network(self) -> _Domains.Network:
+        return _Domains.Network(self._executor)
+
+    @property
+    def overlay(self) -> _Domains.Overlay:
+        return self._overlay
+
+    @cached_property
+    def _overlay(self) -> _Domains.Overlay:
+        return _Domains.Overlay(self._executor)
+
+    @property
+    def pwa(self) -> _Domains.PWA:
+        return self._pwa
+
+    @cached_property
+    def _pwa(self) -> _Domains.PWA:
+        return _Domains.PWA(self._executor)
+
+    @property
+    def page(self) -> _Domains.Page:
+        return self._page
+
+    @cached_property
+    def _page(self) -> _Domains.Page:
+        return _Domains.Page(self._executor)
+
+    @property
+    def performance(self) -> _Domains.Performance:
+        return self._performance
+
+    @cached_property
+    def _performance(self) -> _Domains.Performance:
+        return _Domains.Performance(self._executor)
+
+    @property
+    def performance_timeline(self) -> _Domains.PerformanceTimeline:
+        return self._performance_timeline
+
+    @cached_property
+    def _performance_timeline(self) -> _Domains.PerformanceTimeline:
+        return _Domains.PerformanceTimeline(self._executor)
+
+    @property
+    def preload(self) -> _Domains.Preload:
+        return self._preload
+
+    @cached_property
+    def _preload(self) -> _Domains.Preload:
+        return _Domains.Preload(self._executor)
+
+    @property
+    def security(self) -> _Domains.Security:
+        return self._security
+
+    @cached_property
+    def _security(self) -> _Domains.Security:
+        return _Domains.Security(self._executor)
+
+    @property
+    def service_worker(self) -> _Domains.ServiceWorker:
+        return self._service_worker
+
+    @cached_property
+    def _service_worker(self) -> _Domains.ServiceWorker:
+        return _Domains.ServiceWorker(self._executor)
+
+    @property
+    def smart_card_emulation(self) -> _Domains.SmartCardEmulation:
+        return self._smart_card_emulation
+
+    @cached_property
+    def _smart_card_emulation(self) -> _Domains.SmartCardEmulation:
+        return _Domains.SmartCardEmulation(self._executor)
+
+    @property
+    def storage(self) -> _Domains.Storage:
+        return self._storage
+
+    @cached_property
+    def _storage(self) -> _Domains.Storage:
+        return _Domains.Storage(self._executor)
+
+    @property
+    def system_info(self) -> _Domains.SystemInfo:
+        return self._system_info
+
+    @cached_property
+    def _system_info(self) -> _Domains.SystemInfo:
+        return _Domains.SystemInfo(self._executor)
+
+    @property
+    def target(self) -> _Domains.Target:
+        return self._target
+
+    @cached_property
+    def _target(self) -> _Domains.Target:
+        return _Domains.Target(self._executor)
+
+    @property
+    def tethering(self) -> _Domains.Tethering:
+        return self._tethering
+
+    @cached_property
+    def _tethering(self) -> _Domains.Tethering:
+        return _Domains.Tethering(self._executor)
+
+    @property
+    def tracing(self) -> _Domains.Tracing:
+        return self._tracing
+
+    @cached_property
+    def _tracing(self) -> _Domains.Tracing:
+        return _Domains.Tracing(self._executor)
+
+    @property
+    def web_audio(self) -> _Domains.WebAudio:
+        return self._web_audio
+
+    @cached_property
+    def _web_audio(self) -> _Domains.WebAudio:
+        return _Domains.WebAudio(self._executor)
+
+    @property
+    def web_authn(self) -> _Domains.WebAuthn:
+        return self._web_authn
+
+    @cached_property
+    def _web_authn(self) -> _Domains.WebAuthn:
+        return _Domains.WebAuthn(self._executor)
+
+    @property
+    def web_mcp(self) -> _Domains.WebMCP:
+        return self._web_mcp
+
+    @cached_property
+    def _web_mcp(self) -> _Domains.WebMCP:
+        return _Domains.WebMCP(self._executor)
+
+    @property
+    def console(self) -> _Domains.Console:
+        return self._console
+
+    @cached_property
+    def _console(self) -> _Domains.Console:
+        return _Domains.Console(self._executor)
+
+    @property
+    def debugger(self) -> _Domains.Debugger:
+        return self._debugger
+
+    @cached_property
+    def _debugger(self) -> _Domains.Debugger:
+        return _Domains.Debugger(self._executor)
+
+    @property
+    def heap_profiler(self) -> _Domains.HeapProfiler:
+        return self._heap_profiler
+
+    @cached_property
+    def _heap_profiler(self) -> _Domains.HeapProfiler:
+        return _Domains.HeapProfiler(self._executor)
+
+    @property
+    def profiler(self) -> _Domains.Profiler:
+        return self._profiler
+
+    @cached_property
+    def _profiler(self) -> _Domains.Profiler:
+        return _Domains.Profiler(self._executor)
+
+    @property
+    def runtime(self) -> _Domains.Runtime:
+        return self._runtime
+
+    @cached_property
+    def _runtime(self) -> _Domains.Runtime:
+        return _Domains.Runtime(self._executor)
+
+    @property
+    def schema(self) -> _Domains.Schema:
+        return self._schema
+
+    @cached_property
+    def _schema(self) -> _Domains.Schema:
+        return _Domains.Schema(self._executor)

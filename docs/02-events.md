@@ -1,7 +1,7 @@
 # Level 2: Events
 
 CDP pushes events such as `Network.requestWillBeSent` or `Page.loadEventFired`
-to the client. `cdpify` exposes them as typed async streams.
+to the connection. `cdpify` exposes them as typed async streams.
 
 ## Subscribing
 
@@ -11,9 +11,9 @@ an async iterator of typed events:
 ```python
 from cdpify.domains.network import RequestWillBeSentEvent
 
-await client.network.enable()  # most domains only emit events once enabled
+await connection.network.enable()  # most domains only emit events once enabled
 
-async for event in client.listen(RequestWillBeSentEvent):
+async for event in connection.listen(RequestWillBeSentEvent):
     print(event.request.method, event.request.url)
 ```
 
@@ -41,9 +41,9 @@ command causes, subscribe before sending the command:
 ```python
 from cdpify.domains.page import LoadEventFiredEvent
 
-await client.page.enable()
-async with client.listen(LoadEventFiredEvent) as loaded:
-    await client.page.navigate(url="https://example.com")
+await connection.page.enable()
+async with connection.listen(LoadEventFiredEvent) as loaded:
+    await connection.page.navigate(url="https://example.com")
     await loaded.next(timeout_seconds=10)
 ```
 
@@ -70,7 +70,7 @@ An `async for` loop uses the `listen()` timeout for each iteration and raises
 A stream ends when:
 
 - you leave its `async with` block or call `aclose()`;
-- the client disconnects (buffered events are still delivered first);
+- the connection disconnects (buffered events are still delivered first);
 - Chrome detaches the target session a [session-scoped](03-sessions.md)
   subscription belongs to (buffered events are delivered first);
 - its buffer overflows under `overflow="error"` (see below).
@@ -85,12 +85,12 @@ Choose the scope with the object you call `listen()` on:
 
 | Call | Receives |
 | --- | --- |
-| `client.listen(Event)` | Events from the root connection only |
-| `session.listen(Event)` | Events from that session only |
-| `client.listen_all(Event)` | Events from the root and every session |
+| `connection.listen(Event)` | Events from the root connection only |
+| `tab.listen(Event)` | Events from that session only |
+| `connection.listen_all(Event)` | Events from the root and every session |
 
 ```python
-tab = await client.attach(target_id)
+tab = await connection.attach(target_id)
 
 async for event in tab.listen(RequestWillBeSentEvent):
     print(event.request.url)  # this tab's requests only
@@ -100,7 +100,7 @@ async for event in tab.listen(RequestWillBeSentEvent):
 stays separate from the CDP model:
 
 ```python
-async for received in client.listen_all(RequestWillBeSentEvent):
+async for received in connection.listen_all(RequestWillBeSentEvent):
     print(received.session_id, received.value.request.url)
 ```
 
@@ -116,12 +116,12 @@ from cdpify.domains.network import LoadingFailedEvent, ResponseReceivedEvent
 
 
 async def log_responses() -> None:
-    async for event in client.listen(ResponseReceivedEvent):
+    async for event in connection.listen(ResponseReceivedEvent):
         print(event.response.status, event.response.url)
 
 
 async def log_failures() -> None:
-    async for event in client.listen(LoadingFailedEvent):
+    async for event in connection.listen(LoadingFailedEvent):
         print("failed:", event.error_text)
 
 
@@ -136,7 +136,7 @@ complete script.
 ## Event models are shared and read-only
 
 An incoming event is decoded once per event class, when the first listener
-reads it. All matching `listen()`, `CdpSession.listen()` and `listen_all()`
+reads it. All matching `listen()`, `CdpClient.listen()` and `listen_all()`
 subscriptions receive **the same object**. Treat events as read-only; changing
 one changes what the other listeners see. Copy it if you need a private,
 mutable instance:
@@ -153,7 +153,7 @@ subscription has read or discarded the event.
 ## Limiting buffered events
 
 By default every subscription buffers without limit. Set `max_queue_size` on
-the client to cap each listener's buffer, and override it per subscription.
+the connection to cap each listener's buffer, and override it per subscription.
 `0` means unlimited.
 
 What happens when a buffer is full depends on the overflow policy:
@@ -168,10 +168,10 @@ as `Fetch.requestPaused`, where silently dropping one would stall a request.
 Choose `"drop_oldest"` for streams where loss is acceptable:
 
 ```python
-client = CdpClient(ws_url, max_queue_size=256, overflow="drop_oldest")
+connection = CdpConnection(ws_url, max_queue_size=256, overflow="drop_oldest")
 
-async with client:
-    async with client.listen(RequestWillBeSentEvent, max_queue_size=32) as events:
+async with connection:
+    async with connection.listen(RequestWillBeSentEvent, max_queue_size=32) as events:
         event = await events.next(timeout_seconds=10)
         print(events.dropped_events)
 ```
@@ -196,9 +196,9 @@ async with tab.listen_raw("Future.event") as events:
 
 | Call | Scope |
 | --- | --- |
-| `client.listen_raw(method)` | Root connection |
+| `connection.listen_raw(method)` | Root connection |
 | `session.listen_raw(method)` | One session |
-| `client.listen_all_raw(method)` | Root and every session |
+| `connection.listen_all_raw(method)` | Root and every session |
 
 Omit `method` to receive every event in the scope. Raw streams follow the same
 lifetime, buffering and read-only rules as typed ones.
@@ -217,7 +217,7 @@ class LoadFired:
     timestamp: float
 
 
-async for event in client.listen(LoadFired, event_name="Page.loadEventFired"):
+async for event in connection.listen(LoadFired, event_name="Page.loadEventFired"):
     print(event.timestamp)
 ```
 

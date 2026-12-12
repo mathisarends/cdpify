@@ -6,7 +6,7 @@ How to work on `cdpify` itself.
 
 ```text
 cdpify/
-  client.py, session.py      CdpClient and CdpSession
+  client.py                  CdpConnection and session-bound CdpClient
   executor.py                command execution and deadlines
   events/                    subscriptions, routing and dispatch
   codec.py                   dataclass <-> wire-format conversion

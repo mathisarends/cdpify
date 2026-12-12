@@ -1,7 +1,7 @@
 # Cookbook
 
 Complete recipes, sorted by difficulty. Each recipe is a self-contained
-function that takes a connected client, so you can paste it into your own
+function that takes an open connection, so you can paste it into your own
 code. The levels match the [learning path](README.md#learning-path).
 
 | Level | Recipe |
@@ -26,7 +26,7 @@ import asyncio
 import json
 from urllib.request import urlopen
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 
 
 def page_url() -> str:
@@ -43,8 +43,8 @@ def browser_url() -> str:
 
 
 async def run(recipe, *args) -> None:
-    async with CdpClient(page_url()) as client:
-        await recipe(client, *args)
+    async with CdpConnection(page_url()) as connection:
+        await recipe(connection, *args)
 ```
 
 For example: `asyncio.run(run(screenshot, "https://example.com", "page.png"))`.
@@ -63,13 +63,13 @@ from pathlib import Path
 from cdpify.domains.page import LoadEventFiredEvent
 
 
-async def screenshot(client: CdpClient, url: str, path: str) -> None:
-    await client.page.enable()
-    async with client.listen(LoadEventFiredEvent) as loaded:
-        await client.page.navigate(url=url)
+async def screenshot(connection: CdpConnection, url: str, path: str) -> None:
+    await connection.page.enable()
+    async with connection.listen(LoadEventFiredEvent) as loaded:
+        await connection.page.navigate(url=url)
         await loaded.next(timeout_seconds=15)
 
-    shot = await client.page.capture_screenshot(
+    shot = await connection.page.capture_screenshot(
         format="png",
         capture_beyond_viewport=True,
     )
@@ -88,8 +88,8 @@ results directly as Python values:
 from cdpify import UNSET
 
 
-async def extract_links(client: CdpClient) -> list[dict[str, str]]:
-    result = await client.runtime.evaluate(
+async def extract_links(connection: CdpConnection) -> list[dict[str, str]]:
+    result = await connection.runtime.evaluate(
         expression="""
             [...document.querySelectorAll('a[href]')].map(a => ({
                 text: a.textContent.trim(),
@@ -120,23 +120,23 @@ Device metrics, user agent and touch support are separate commands of the
 `Emulation` domain:
 
 ```python
-async def emulate_phone(client: CdpClient) -> None:
-    await client.emulation.set_device_metrics_override(
+async def emulate_phone(connection: CdpConnection) -> None:
+    await connection.emulation.set_device_metrics_override(
         width=390,
         height=844,
         device_scale_factor=3,
         mobile=True,
     )
-    await client.emulation.set_user_agent_override(
+    await connection.emulation.set_user_agent_override(
         user_agent=(
             "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
             "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
         ),
     )
-    await client.emulation.set_touch_emulation_enabled(enabled=True)
+    await connection.emulation.set_touch_emulation_enabled(enabled=True)
 ```
 
-Undo the metrics with `await client.emulation.clear_device_metrics_override()`.
+Undo the metrics with `await connection.emulation.clear_device_metrics_override()`.
 
 ## Level 2: Events
 
@@ -149,11 +149,11 @@ result and bounds the whole operation:
 from cdpify.domains.page import LoadEventFiredEvent
 
 
-async def goto(client: CdpClient, url: str, timeout_seconds: float = 30) -> None:
-    await client.page.enable()
+async def goto(connection: CdpConnection, url: str, timeout_seconds: float = 30) -> None:
+    await connection.page.enable()
     async with asyncio.timeout(timeout_seconds):
-        async with client.listen(LoadEventFiredEvent) as loaded:
-            navigation = await client.page.navigate(url=url)
+        async with connection.listen(LoadEventFiredEvent) as loaded:
+            navigation = await connection.page.navigate(url=url)
             if navigation.error_text:
                 raise RuntimeError(f"Navigation to {url} failed: {navigation.error_text}")
             await loaded.next()
@@ -171,12 +171,12 @@ from cdpify import UNSET
 from cdpify.domains.runtime import ConsoleAPICalledEvent
 
 
-async def console_messages(client: CdpClient, expression: str) -> list[str]:
-    await client.runtime.enable()
+async def console_messages(connection: CdpConnection, expression: str) -> list[str]:
+    await connection.runtime.enable()
     messages: list[str] = []
 
-    async with client.listen(ConsoleAPICalledEvent) as events:
-        await client.runtime.evaluate(expression=expression)
+    async with connection.listen(ConsoleAPICalledEvent) as events:
+        await connection.runtime.evaluate(expression=expression)
         while True:
             try:
                 event = await events.next(timeout_seconds=0.5)
@@ -191,7 +191,7 @@ async def console_messages(client: CdpClient, expression: str) -> list[str]:
     return messages
 ```
 
-`await console_messages(client, "console.warn('low disk', 42)")` returns
+`await console_messages(connection, "console.warn('low disk', 42)")` returns
 `["[warning] low disk 42"]`.
 
 `RemoteObject.value` can legitimately be JSON `null`, so an absent value is
@@ -218,27 +218,27 @@ class Entry:
     size: float = 0
 
 
-async def record_traffic(client: CdpClient, url: str) -> list[Entry]:
+async def record_traffic(connection: CdpConnection, url: str) -> list[Entry]:
     entries: dict[str, Entry] = {}
 
     async def on_response() -> None:
-        async for event in client.listen(ResponseReceivedEvent):
+        async for event in connection.listen(ResponseReceivedEvent):
             response = event.response
             entries[event.request_id] = Entry(
                 response.url, response.status, response.mime_type
             )
 
     async def on_finished() -> None:
-        async for event in client.listen(LoadingFinishedEvent):
+        async for event in connection.listen(LoadingFinishedEvent):
             if entry := entries.get(event.request_id):
                 entry.size = event.encoded_data_length
 
-    await client.network.enable()
-    await client.page.enable()
+    await connection.network.enable()
+    await connection.page.enable()
     tasks = [asyncio.create_task(on_response()), asyncio.create_task(on_finished())]
     try:
-        async with client.listen(LoadEventFiredEvent) as loaded:
-            await client.page.navigate(url=url)
+        async with connection.listen(LoadEventFiredEvent) as loaded:
+            await connection.page.navigate(url=url)
             await loaded.next(timeout_seconds=30)
         await asyncio.sleep(1)  # give late requests a moment
     finally:
@@ -257,11 +257,11 @@ Connect to the **browser** endpoint, open one tab per URL, and drive all tabs
 concurrently through their sessions. A semaphore caps the number of open tabs:
 
 ```python
-from cdpify import CdpSession
+from cdpify import CdpClient, CdpConnection
 from cdpify.domains.page import LoadEventFiredEvent
 
 
-async def page_title(tab: CdpSession, url: str) -> str:
+async def page_title(tab: CdpClient, url: str) -> str:
     await tab.page.enable()
     async with tab.listen(LoadEventFiredEvent) as loaded:
         await tab.page.navigate(url=url)
@@ -276,16 +276,16 @@ async def page_title(tab: CdpSession, url: str) -> str:
 async def crawl(urls: list[str], max_tabs: int = 4) -> dict[str, str]:
     limit = asyncio.Semaphore(max_tabs)
 
-    async with CdpClient(browser_url()) as browser:
+    async with CdpConnection(browser_url()) as connection:
 
         async def visit(url: str) -> tuple[str, str]:
             async with limit:
-                target = await browser.target.create_target(url="about:blank")
+                target = await connection.target.create_target(url="about:blank")
                 try:
-                    tab = await browser.attach(target.target_id)
+                    tab = await connection.attach(target.target_id)
                     return url, await page_title(tab, url)
                 finally:
-                    await browser.target.close_target(target_id=target.target_id)
+                    await connection.target.close_target(target_id=target.target_id)
 
         return dict(await asyncio.gather(*(visit(url) for url in urls)))
 ```
@@ -315,20 +315,20 @@ from cdpify.domains.fetch import HeaderEntry, RequestPattern, RequestPausedEvent
 from cdpify.domains.network import ErrorReason, ResourceType
 
 
-async def intercept(client: CdpClient) -> None:
+async def intercept(connection: CdpConnection) -> None:
     """Handle paused requests until the subscription is cancelled."""
-    async with client.listen(RequestPausedEvent) as paused:
-        await client.fetch.enable(patterns=[RequestPattern(url_pattern="*")])
+    async with connection.listen(RequestPausedEvent) as paused:
+        await connection.fetch.enable(patterns=[RequestPattern(url_pattern="*")])
 
         async for event in paused:
             if event.resource_type is ResourceType.IMAGE:
-                await client.fetch.fail_request(
+                await connection.fetch.fail_request(
                     request_id=event.request_id,
                     error_reason=ErrorReason.BLOCKED_BY_CLIENT,
                 )
             elif event.request.url.endswith("/api/user"):
                 body = json.dumps({"name": "Test User"}).encode()
-                await client.fetch.fulfill_request(
+                await connection.fetch.fulfill_request(
                     request_id=event.request_id,
                     response_code=200,
                     response_headers=[
@@ -337,16 +337,16 @@ async def intercept(client: CdpClient) -> None:
                     body=base64.b64encode(body).decode(),
                 )
             else:
-                await client.fetch.continue_request(request_id=event.request_id)
+                await connection.fetch.continue_request(request_id=event.request_id)
 ```
 
 Run it as a background task while you navigate, and cancel it when done:
 
 ```python
-interceptor = asyncio.create_task(intercept(client))
-await goto(client, "https://example.com")  # from recipe 4
+interceptor = asyncio.create_task(intercept(connection))
+await goto(connection, "https://example.com")  # from recipe 4
 interceptor.cancel()
-await client.fetch.disable()
+await connection.fetch.disable()
 ```
 
 Narrow `RequestPattern` by `resource_type` or `request_stage` to pause only the
@@ -358,7 +358,7 @@ a fresh tab, when every request must pass through your handler.
 
 ### 9. Test your code without a browser
 
-`CdpClient` accepts any object implementing the `Transport` protocol, so unit
+`CdpConnection` accepts any object implementing the `Transport` protocol, so unit
 tests can replace Chrome with a scripted fake. Typed results are decoded from
 the fake's dictionaries exactly as from real responses:
 
@@ -367,7 +367,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
-from cdpify import CdpClient, TransportEvent
+from cdpify import CdpConnection, TransportEvent
 
 
 class FakeTransport:
@@ -408,8 +408,8 @@ async def test_reads_title() -> None:
     transport = FakeTransport({
         "Runtime.evaluate": {"result": {"type": "string", "value": "Hello"}},
     })
-    async with CdpClient(transport=transport) as client:
-        result = await client.runtime.evaluate(
+    async with CdpConnection(transport=transport) as connection:
+        result = await connection.runtime.evaluate(
             expression="document.title", return_by_value=True
         )
 

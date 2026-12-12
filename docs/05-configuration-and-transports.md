@@ -1,12 +1,12 @@
 # Level 5: Configuration and transports
 
-This guide covers every `CdpClient` option and the transport layer underneath
+This guide covers every `CdpConnection` option and the transport layer underneath
 it.
 
-## Client options
+## Connection options
 
 ```python
-client = CdpClient(
+connection = CdpConnection(
     "ws://localhost:9222/devtools/browser/...",
     # Commands and events
     default_timeout_seconds=30.0,       # total budget per command in seconds; None disables
@@ -45,7 +45,7 @@ latency. Turn it on when Chrome runs on another machine and bandwidth matters
 more:
 
 ```python
-client = CdpClient(remote_url, compression="deflate")
+connection = CdpConnection(remote_url, compression="deflate")
 ```
 
 ### JSON backend
@@ -72,29 +72,29 @@ logging.getLogger("cdpify").setLevel(logging.DEBUG)
 ## Connection lifecycle
 
 ```python
-client = CdpClient(ws_url)
+connection = CdpConnection(ws_url)
 
-await client.connect()      # raises CDPConnectionError if already connected
-print(client.is_connected)
-await client.disconnect()   # idempotent and safe to call concurrently
+await connection.connect()      # raises CDPConnectionError if already connected
+print(connection.is_connected)
+await connection.disconnect()   # idempotent and safe to call concurrently
 ```
 
-`async with CdpClient(...)` does the same. A client can be reconnected after
+`async with CdpConnection(...)` does the same. A connection can be reconnected after
 it has disconnected. On disconnect, event streams deliver what they have
-buffered and then end. Subscriptions and session views do not carry over to a
+buffered and then end. Subscriptions and bound clients do not carry over to a
 new connection: subscribe and attach again after reconnecting.
 
 ## Transports
 
-A transport moves CDP messages; `CdpClient` adds typing, timeouts, sessions and
-event routing on top. `CdpClient(url)` creates the built-in
-`WebSocketTransport`, which needs the `websocket` extra. `client.transport`
+A transport moves CDP messages; `CdpConnection` adds typing, timeouts, sessions and
+event routing on top. `CdpConnection(url)` creates the built-in
+`WebSocketTransport`, which needs the `websocket` extra. `connection.transport`
 returns the transport in use.
 
 ### Using `WebSocketTransport` directly
 
-The transport is usable on its own, for example in low-level tooling. It takes
-the same connection options as the client, but has no default command timeout:
+For low-level tooling you can use the transport directly. It accepts the
+WebSocket options listed above. Its commands have no default deadline.
 
 ```python
 from cdpify.transports.websocket import WebSocketTransport
@@ -110,18 +110,18 @@ finally:
 ```
 
 Its `max_queue_size` and `overflow` options bound the buffer of its own
-`events()` stream with the same policies as client subscriptions.
+`events()` stream with the same policies as connection subscriptions.
 
 ### Custom transports
 
 To speak CDP over something else, such as a pipe, a proxy or an in-memory
-fake for tests, implement the `Transport` protocol and pass it to the client:
+fake for tests, implement the `Transport` protocol and pass it to the connection:
 
 ```python
 from collections.abc import AsyncIterator
 from typing import Any
 
-from cdpify import CdpClient, TransportEvent
+from cdpify import CdpConnection, TransportEvent
 
 
 class MyTransport:
@@ -143,7 +143,7 @@ class MyTransport:
     def events(self) -> AsyncIterator[TransportEvent]: ...
 
 
-client = CdpClient(transport=MyTransport())
+connection = CdpConnection(transport=MyTransport())
 ```
 
 The contract:
@@ -152,11 +152,11 @@ The contract:
   the response's `result` dictionary. Raise `CDPCommandError` for CDP error
   responses.
 - `timeout_seconds` is the total budget. Pass `None` to disable the deadline.
-  `CdpClient` enforces its own deadline and passes `None`, so your transport
+  `CdpConnection` enforces its own deadline and passes `None`, so your transport
   must let the outer cancellation propagate and release that request's
   resources when cancelled.
 - `events()` yields a `TransportEvent(method, params, session_id)` for every
-  incoming event until the connection closes. `CdpClient` is its only
+  incoming event until the connection closes. `CdpConnection` is its only
   consumer.
 - `disconnect()` releases outstanding requests and ends the event stream.
 
@@ -164,8 +164,8 @@ The contract:
 
 For lower latency, a transport can additionally implement
 `CallbackTransport` from `cdpify.transport` and push events straight into the
-client instead of through `events()`; the built-in WebSocket transport does
-this. The client calls `set_event_handler(handler)` before connecting. Await
+connection instead of through `events()`; the built-in WebSocket transport does
+this. The connection calls `set_event_handler(handler)` before connecting. Await
 the handler for each event in order, and once with `None` when the stream
 closes. The handler runs inside your receive loop, so it must never wait for a
 command response on the same transport.

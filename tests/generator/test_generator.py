@@ -1,9 +1,34 @@
+import importlib
+import os
+import sys
 from pathlib import Path
+from typing import get_type_hints
 
 import pytest
 
 from cdpify.generator import formatting, generator
 from cdpify.generator.schemas import Domain
+
+
+def test_custom_package_uses_its_own_lazy_domains(
+    simple_domain: Domain, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Also find the venv's Ruff when pytest runs without shell activation.
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
+    generator.generate_domains([simple_domain], tmp_path / "custom_domains")
+    monkeypatch.syspath_prepend(tmp_path)
+    try:
+        package = importlib.import_module("custom_domains")
+        accessors = package.DomainAccessors(object())
+        assert "custom_domains.sample.domain" not in sys.modules
+        assert type(accessors.sample) is package.Sample
+        hints = get_type_hints(package.DomainAccessors.sample.fget)
+        assert hints["return"] is package.Sample
+        assert accessors.sample is accessors.sample
+    finally:
+        for name in tuple(sys.modules):
+            if name == "custom_domains" or name.startswith("custom_domains."):
+                del sys.modules[name]
 
 
 def test_generates_available_domain_modules(

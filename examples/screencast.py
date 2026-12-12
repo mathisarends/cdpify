@@ -5,7 +5,7 @@ from pathlib import Path
 
 from _chrome import get_ws_url
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 from cdpify.domains.page import ScreencastFrameEvent
 
 logging.basicConfig(
@@ -20,11 +20,11 @@ async def _main():
     ws_url = get_ws_url(start_url="https://example.com")
     print(f"Connecting to: {ws_url}\n")
 
-    async with CdpClient(ws_url) as client:
-        await client.page.enable()
+    async with CdpConnection(ws_url) as connection:
+        await connection.page.enable()
 
         print("🎬 Starting screencast...")
-        await client.page.start_screencast(
+        await connection.page.start_screencast(
             format="jpeg",
             quality=80,
             max_width=1280,
@@ -36,11 +36,11 @@ async def _main():
 
         frame_count = 0
         try:
-            async for event in client.listen(ScreencastFrameEvent):
+            async for event in connection.listen(ScreencastFrameEvent):
                 frame_count += 1
                 print(f"🎬 Frame {frame_count} received!")
 
-                await client.page.screencast_frame_ack(session_id=event.session_id)
+                await connection.page.screencast_frame_ack(session_id=event.session_id)
 
                 await _save_frame(event.data, frame_count, output_dir)
         except asyncio.CancelledError:
@@ -50,7 +50,7 @@ async def _main():
             raise
         finally:
             print("🛑 Stopping screencast...")
-            await client.page.stop_screencast()
+            await connection.page.stop_screencast()
             print(f"📹 Recorded {frame_count} frames to {output_dir.absolute()}")
 
 

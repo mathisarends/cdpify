@@ -2,7 +2,7 @@ import asyncio
 
 from _chrome import get_ws_url
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 
 
 async def _main():
@@ -11,8 +11,8 @@ async def _main():
     ws_url = get_ws_url()
     print(f"Connecting to: {ws_url}")
 
-    async with CdpClient(ws_url) as client:
-        result = await client.page.navigate(url="https://example.com")
+    async with CdpConnection(ws_url) as connection:
+        result = await connection.page.navigate(url="https://example.com")
 
         print(f"Navigation Result: {result}")
 

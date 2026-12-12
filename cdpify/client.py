@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import asyncio
 import logging
 from functools import partial
@@ -6,16 +8,98 @@ from typing import Any, Literal, Self
 from .domains import DomainAccessors
 from .error import CDPConnectionError
 from .event_queue import OverflowPolicy
-from .events import EventRouter, EventSource, EventSubscription, ReceivedEvent
+from .events import EventRouter, EventSubscription, ReceivedEvent
 from .executor import BoundCommandExecutor
-from .session import CdpSession
 from .transport import CallbackTransport, Transport, TransportEvent
 from .unset import UNSET, UnsetType
 
 logger = logging.getLogger(__name__)
 
 
-class CdpClient(DomainAccessors, EventSource):
+class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
+    """Share one command route between generated domains, raw calls and listeners."""
+
+    def __init__(
+        self, executor: BoundCommandExecutor, event_router: EventRouter
+    ) -> None:
+        super().__init__(executor)
+        self._event_router = event_router
+
+    async def execute(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+        *,
+        timeout_seconds: float | None | UnsetType = UNSET,
+    ) -> dict[str, Any]:
+        """Send a wire-format command on the same route as the generated methods.
+
+        Omit timeout_seconds to inherit the connection's command deadline.
+        Pass None to disable the deadline for this call.
+        """
+        return await self._executor.execute(
+            method=method, params=params, timeout_seconds=timeout_seconds
+        )
+
+    def listen[T](
+        self,
+        event_type: type[T],
+        *,
+        timeout_seconds: float | None = None,
+        event_name: str | None = None,
+        max_queue_size: int | None = None,
+        overflow: OverflowPolicy | None = None,
+    ) -> EventSubscription[T]:
+        """Subscribe to events from this connection or bound session only.
+
+        Pass a generated event class such as ``RequestWillBeSentEvent`` or a
+        custom dataclass with ``event_name``. ``timeout_seconds`` limits each read.
+        ``max_queue_size`` overrides the connection's default for this stream.
+        Zero is unlimited. Full buffers terminate the stream with
+        CDPEventOverflowError by default. Explicit overflow="drop_oldest"
+        discards older events instead. Neither policy blocks command responses.
+        See EventSubscription.dropped_events for the count of discarded events.
+        Matching listeners share the same decoded model. Copy it for
+        changes that should be private to this listener.
+        """
+        return self._event_router.listen(
+            event_type,
+            session_id=self._executor.session_id,
+            timeout_seconds=timeout_seconds,
+            event_name=event_name,
+            max_queue_size=max_queue_size,
+            overflow=overflow,
+        )
+
+    def listen_raw(
+        self,
+        method: str | None = None,
+        *,
+        timeout_seconds: float | None = None,
+        max_queue_size: int | None = None,
+        overflow: OverflowPolicy | None = None,
+    ) -> EventSubscription[TransportEvent]:
+        """Listen to undecoded events in this root/session scope.
+
+        None matches all methods. Values carry the wire method, raw parameter
+        dictionary and session ID. Subscribe before sending a triggering command.
+        The lifetime, overflow and read-only data rules match listen().
+        """
+        return self._event_router.listen_raw(
+            method,
+            session_id=self._executor.session_id,
+            timeout_seconds=timeout_seconds,
+            max_queue_size=max_queue_size,
+            overflow=overflow,
+        )
+
+
+class CdpConnection(_CdpEndpoint):
+    """Own a CDP transport and send commands directly to its root endpoint.
+
+    Use attach() or for_session() to obtain a client for one target session.
+    """
+
     def __init__(
         self,
         url: str | None = None,
@@ -44,13 +128,13 @@ class CdpClient(DomainAccessors, EventSource):
 
         self._transport = transport
         self._default_timeout_seconds = default_timeout_seconds
-        self._executor: BoundCommandExecutor = BoundCommandExecutor(
+        executor = BoundCommandExecutor(
             transport, default_timeout_seconds=default_timeout_seconds
         )
         self._new_router = partial(
             EventRouter, max_queue_size=max_queue_size, overflow=overflow
         )
-        EventSource.__init__(self, self._new_router(), None)
+        super().__init__(executor, self._new_router())
         self._connection_lock = asyncio.Lock()
         self._event_loop_task: asyncio.Task[None] | None = None
         self._disconnect_task: asyncio.Task[None] | None = None
@@ -104,37 +188,17 @@ class CdpClient(DomainAccessors, EventSource):
             task = self._disconnect_task
         await asyncio.shield(task)
 
-    async def attach(self, target_id: str) -> CdpSession:
-        """Attach to a target in flat mode and return its bound session."""
+    async def attach(self, target_id: str) -> CdpClient:
+        """Create a new flat session for a target without changing tab focus."""
+        router = self._event_router
         attached = await self.target.attach_to_target(target_id=target_id, flatten=True)
-        return self.bind_session(attached.session_id)
+        # A late reply from an old connection cannot bind a new session.
+        router.ensure_session_open(attached.session_id)
+        return self.for_session(attached.session_id)
 
-    def bind_session(self, session_id: str) -> CdpSession:
-        """Bind to an existing session ID locally, without sending a command."""
-        return CdpSession(
-            self._transport,
-            self._event_router,
-            session_id,
-            default_timeout_seconds=self._default_timeout_seconds,
-        )
-
-    async def execute(
-        self,
-        method: str,
-        params: dict[str, Any] | None = None,
-        *,
-        session_id: str | None = None,
-        timeout_seconds: float | None | UnsetType = UNSET,
-    ) -> dict[str, Any]:
-        """Execute a low-level command, optionally routed to a target session."""
-        executor = (
-            self._executor if session_id is None else self.bind_session(session_id)
-        )
-        return await executor.execute(
-            method=method,
-            params=params,
-            timeout_seconds=timeout_seconds,
-        )
+    def for_session(self, session_id: str) -> CdpClient:
+        """Bind an existing session ID locally, for example after auto-attach."""
+        return CdpClient(self, session_id)
 
     def listen_all[T](
         self,
@@ -216,6 +280,44 @@ class CdpClient(DomainAccessors, EventSource):
         self._event_loop_task = None
 
 
+class CdpClient(_CdpEndpoint):
+    """Send commands and receive events on a single flat CDP session.
+
+    Obtain a client from CdpConnection.attach() or CdpConnection.for_session().
+    """
+
+    def __init__(self, connection: CdpConnection, session_id: str) -> None:
+        if not session_id:
+            raise ValueError("session_id must not be empty")
+        self._connection = connection
+        self._session_id = session_id
+        router = connection._event_router
+        executor = BoundCommandExecutor(
+            connection.transport,
+            session_id,
+            default_timeout_seconds=connection._default_timeout_seconds,
+            check_session=router.ensure_session_open,
+        )
+        super().__init__(executor, router)
+
+    @property
+    def session_id(self) -> str:
+        """The session ID Chrome assigned to this attachment."""
+        return self._session_id
+
+    async def detach(self) -> None:
+        """Detach a root attachment and end its streams, leaving the target open.
+
+        For a nested attachment, use the parent client to send
+        ``parent.target.detach_from_target(session_id=child.session_id)``.
+        """
+        self._event_router.ensure_session_open(self.session_id)
+        target = self._connection.target
+        await target.detach_from_target(session_id=self.session_id)
+        # Some transports deliver the reply before Target.detachedFromTarget.
+        self._event_router.close_session(self.session_id)
+
+
 def _resolve_transport(
     url: str | None,
     *,
@@ -233,7 +335,7 @@ def _resolve_transport(
             raise TypeError("Pass either url or transport, not both")
         return transport
     if url is None:
-        raise TypeError("CdpClient requires either url or transport")
+        raise TypeError("CdpConnection requires either url or transport")
 
     try:
         from .transports.websocket import WebSocketTransport

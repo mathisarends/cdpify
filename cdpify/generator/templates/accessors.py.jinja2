@@ -3,28 +3,39 @@
 from __future__ import annotations
 
 from functools import cached_property
+from importlib import import_module
 from typing import TYPE_CHECKING
 
+from cdpify.executor import CommandExecutor
+
 if TYPE_CHECKING:
-    from cdpify.executor import CommandExecutor
+    class _Domains:
 {% for domain in domains %}
-    {{ domain.import_statement }}
+        {{ domain.import_statement }} as {{ domain.name }}
+{% else %}
+        pass
 {% endfor %}
+else:
+    # Resolve type hints through this package's lazy exports, even for custom output.
+    _Domains = import_module(__spec__.parent)
 
 
-class DomainAccessors:
-    """Generated domain API mixed into executor-backed objects.
+class DomainAccessors[ExecutorT: CommandExecutor]:
+    """Read-only domains bound to one executor.
 
-    Each domain module is imported on first access to keep ``import cdpify``
-    fast; the resulting domain object is cached per instance.
+    The domains package resolves each class on first access. Cache each
+    instance privately so a public assignment cannot change its route.
     """
 
-    _executor: CommandExecutor
+    def __init__(self, executor: ExecutorT) -> None:
+        self._executor = executor
 {% for domain in domains %}
 
-    @cached_property
-    def {{ domain.property_name }}(self) -> {{ domain.name }}:
-        {{ domain.import_statement }}
+    @property
+    def {{ domain.property_name }}(self) -> _Domains.{{ domain.name }}:
+        return self._{{ domain.property_name }}
 
-        return {{ domain.name }}(self._executor)
+    @cached_property
+    def _{{ domain.property_name }}(self) -> _Domains.{{ domain.name }}:
+        return _Domains.{{ domain.name }}(self._executor)
 {% endfor %}

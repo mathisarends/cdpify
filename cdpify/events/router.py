@@ -69,11 +69,17 @@ class EventRouter:
             # The envelope identifies the parent session, if there is one.
             detached_id = event.params.get("sessionId")
             if isinstance(detached_id, str):
-                self._detached_sessions.add(detached_id)
-                for buffer in self._buffers.pop(detached_id, ()):
-                    buffer.finish()
-                self._dispatcher.remove_session_handlers(detached_id)
+                self.close_session(detached_id)
         return handled
+
+    def close_session(self, session_id: str) -> None:
+        """End one session on either a detach reply or a detach notification."""
+        if self._closed or session_id in self._detached_sessions:
+            return
+        self._detached_sessions.add(session_id)
+        for buffer in self._buffers.pop(session_id, ()):
+            buffer.finish()
+        self._dispatcher.remove_session_handlers(session_id)
 
     def listen[T](
         self,

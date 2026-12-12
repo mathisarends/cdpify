@@ -5,15 +5,15 @@ every call and what `cdpify` raises when something goes wrong.
 
 ## Timeouts
 
-### The client default
+### The connection default
 
 Every command has a total time budget, covering sending the request and
-waiting for its response. It comes from `CdpClient(default_timeout_seconds=...)`, which
-defaults to **30 seconds** and applies to the root client and all sessions,
+waiting for its response. It comes from `CdpConnection(default_timeout_seconds=...)`, which
+defaults to **30 seconds** and applies to the root connection and all sessions,
 whatever the transport:
 
 ```python
-client = CdpClient(ws_url, default_timeout_seconds=10.0)  # None disables it
+connection = CdpConnection(ws_url, default_timeout_seconds=10.0)  # None disables it
 ```
 
 When it expires, `cdpify` raises `CDPTimeoutError`.
@@ -27,8 +27,8 @@ Python's standard tool. It can cover one call or a whole sequence:
 import asyncio
 
 async with asyncio.timeout(5):
-    await client.page.navigate(url="https://example.com")
-    await client.runtime.evaluate(expression="document.title")
+    await connection.page.navigate(url="https://example.com")
+    await connection.runtime.evaluate(expression="document.title")
 ```
 
 An outer `asyncio.timeout()` that fires first raises the built-in
@@ -43,9 +43,9 @@ Either way the pending request is released locally. Cancelling the wait does
 `execute()` takes a client-side `timeout_seconds` as a keyword argument:
 
 ```python
-await client.execute("Page.reload", timeout_seconds=5)
-await client.execute("Page.reload", timeout_seconds=None)  # no deadline for this call
-await client.execute("Page.reload")                # inherit default_timeout_seconds
+await connection.execute("Page.reload", timeout_seconds=5)
+await connection.execute("Page.reload", timeout_seconds=None)  # no deadline for this call
+await connection.execute("Page.reload")                # inherit default_timeout_seconds
 ```
 
 ### CDP `timeout` parameters are different
@@ -55,8 +55,8 @@ protocol's meaning and units. `Runtime.evaluate(timeout=...)`, for example,
 limits script execution inside Chrome in **milliseconds**:
 
 ```python
-# Chrome aborts the script after 500 ms; the client still waits up to its default.
-await client.runtime.evaluate(expression="heavyWork()", timeout=500)
+# Chrome aborts the script after 500 ms; the connection still waits up to its default.
+await connection.runtime.evaluate(expression="heavyWork()", timeout=500)
 ```
 
 ### Event reads
@@ -75,7 +75,7 @@ All library errors derive from `CDPError` and are importable from `cdpify` or
 | `CDPConnectionError` | The connection can't be used: not connected, already connected, or closed |
 | `CDPSessionClosedError` | A target session detached or its connection ended. Subclass of `CDPConnectionError`. |
 | `CDPCommandError` | Chrome rejected a command. Has `method`, `code`, `message` and `data`. |
-| `CDPTimeoutError` | A command exceeded its client deadline. Also a `TimeoutError`. |
+| `CDPTimeoutError` | A command exceeded its deadline. Also a `TimeoutError`. |
 | `CDPStreamClosedError` | `next()` was called on an event stream that has ended |
 | `CDPEventOverflowError` | An event buffer overflowed under `overflow="error"`. Has `max_queue_size` and `dropped_events`. |
 | `CDPDecodeError` | A response or event lacks fields its model requires. Has `model_type`, `missing_fields` and `path`. |
@@ -86,15 +86,15 @@ All library errors derive from `CDPError` and are importable from `cdpify` or
 from cdpify import CDPCommandError, CDPTimeoutError
 
 
-async def outer_html(client, selector: str) -> str | None:
-    document = await client.dom.get_document()
+async def outer_html(connection, selector: str) -> str | None:
+    document = await connection.dom.get_document()
     try:
-        found = await client.dom.query_selector(
+        found = await connection.dom.query_selector(
             node_id=document.root.node_id, selector=selector
         )
         if not found.node_id:  # CDP reports "no match" as node ID 0
             return None
-        html = await client.dom.get_outer_html(node_id=found.node_id)
+        html = await connection.dom.get_outer_html(node_id=found.node_id)
     except CDPCommandError as error:
         print(f"{error.method} failed ({error.code}): {error.message}")
         return None
@@ -109,7 +109,7 @@ result. `Page.navigate` sets `error_text` when navigation fails, and
 `Runtime.evaluate` sets `exception_details` when the script throws:
 
 ```python
-result = await client.runtime.evaluate(expression="undefinedVariable")
+result = await connection.runtime.evaluate(expression="undefinedVariable")
 if details := result.exception_details:
     print(details.exception.description if details.exception else details.text)
     # ReferenceError: undefinedVariable is not defined
@@ -142,7 +142,7 @@ choose a tolerant decode explicitly:
 from cdpify import decode_cdp
 from cdpify.domains.runtime import EvaluateResult
 
-raw = await client.execute("Runtime.evaluate", {"expression": "1 + 1"})
+raw = await connection.execute("Runtime.evaluate", {"expression": "1 + 1"})
 result = decode_cdp(EvaluateResult, raw, strict=False)
 ```
 
@@ -180,5 +180,5 @@ warnings.filterwarnings(
 ## Next
 
 **Level 5: [Configuration and transports](05-configuration-and-transports.md).**
-Every client option, and how to connect over something other than the built-in
+Every connection option, and how to connect over something other than the built-in
 WebSocket transport.
