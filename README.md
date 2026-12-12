@@ -4,104 +4,95 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/cdpify?style=for-the-badge&logo=python&logoColor=white&color=3776AB)](https://pypi.org/project/cdpify/)
 [![CI status](https://img.shields.io/github/actions/workflow/status/mathisarends/cdpify/ci.yaml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mathisarends/cdpify/actions/workflows/ci.yaml)
 
-A typed, async Python client for the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/).
-Open tabs, inspect network traffic and capture screenshots from Python.
-cdpify generates methods, result dataclasses and events from the protocol
-specification, so your editor can suggest commands and show their parameters
-as you type.
+**A typed, async Python SDK generated from the [Chrome DevTools Protocol specification](https://github.com/ChromeDevTools/devtools-protocol).**
 
-Python **3.12+**. The core has no required dependencies. The `websocket` extra
-connects to Chrome or Chromium, and `orjson` speeds up JSON encoding and decoding.
+CDP is precise in the spec and verbose on the wire. Commands, replies and
+events share one WebSocket. In Python, method names become strings, parameters
+become dictionaries and a typo in a response key can go unnoticed until runtime.
 
-## Take a screenshot
+cdpify turns each of the **59 CDP domains** into a Python namespace. Type
+`tab.dom.` and your editor lists the commands. Pick one and you get its
+keyword arguments, documentation and return type straight from the spec.
 
-Install cdpify with WebSocket support.
+## From CDP to Python
+
+To find all links in a [connected tab](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md#your-first-script),
+get the document and pass its root node ID to `DOM.querySelectorAll`.
+
+**Raw CDP** via `tab.execute()`
+
+```python
+document = await tab.execute("DOM.getDocument")
+links = await tab.execute(
+    "DOM.querySelectorAll",
+    {"nodeId": document["root"]["nodeId"], "selector": "a[href]"},
+)
+print(links["nodeIds"])
+```
+
+**The same commands** via the generated `tab.dom` namespace
+
+```python
+document = await tab.dom.get_document()
+links = await tab.dom.query_selector_all(
+    node_id=document.root.node_id,
+    selector="a[href]",
+)
+print(links.node_ids)
+```
+
+The generated method returns a `QuerySelectorAllResult` dataclass. Pyright
+infers `list[NodeId]` for `links.node_ids`. Try passing `nodeId=` instead of
+`node_id=` or reading `links.node_id`. Pyright catches either mistake before
+you run the code.
+
+The same naming rules apply across the [CDP reference](https://chromedevtools.github.io/devtools-protocol/).
+For example, `DOM.getOuterHTML` becomes `tab.dom.get_outer_html()` and
+`outerHTML` becomes `outer_html`. cdpify handles the wire spelling in both
+directions. You can still use `execute()` for commands newer than the bundled spec.
+
+## Typed events
+
+cdpify matches replies by ID and routes events to subscribers by session.
+To see the HTTP status of a page reload, subscribe to
+`Network.responseReceived` before triggering the reload.
+
+```python
+from cdpify.domains.network import ResourceType, ResponseReceivedEvent
+
+await tab.network.enable()
+async with tab.listen(ResponseReceivedEvent, timeout_seconds=10) as responses:
+    await tab.page.reload(ignore_cache=True)
+    async for event in responses:
+        if event.type is ResourceType.DOCUMENT:
+            print(event.response.status, event.response.url)
+            break
+```
+
+`listen(ResponseReceivedEvent)` gives the loop a typed event. Your editor
+knows `event.type` is a `ResourceType` enum and `event.response.status` is an
+`int`. cdpify [decodes each event on first read](https://github.com/mathisarends/cdpify/blob/main/docs/02-events.md#event-models-are-shared-and-read-only)
+and shares the result across listeners for that event class.
+
+## Get started
 
 ```bash
 pip install "cdpify[websocket]"
 ```
 
-Start Chrome with remote debugging enabled and a separate profile. Leave it
-running. Use this command on Linux or follow the
-[macOS and Windows instructions](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md#start-a-browser).
+Requires **Python 3.12+**. The core has no required dependencies. The
+`websocket` extra adds the Chrome transport, and `orjson` is optional for
+faster JSON encoding and decoding.
 
-```bash
-google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/cdpify-profile
-```
+Follow [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md)
+to start Chrome and find a page's WebSocket URL. Inside
+`async with CdpConnection(page_ws_url) as tab:` you can run the examples above.
+For several tabs, `await browser.attach(target_id)` returns a session-bound
+`CdpClient` with the same domain namespaces.
 
-Save the script below as `screenshot.py` and run `python screenshot.py` in
-another terminal. It opens the Python documentation in a new tab, waits for
-the page to load and saves **`desktop.png`** in the current directory.
-
-> **Using 0.6.x from PyPI?** Replace the `CdpConnection` import below with
-> `from cdpify import CdpClient as CdpConnection`. The
-> [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md)
-> explains the change.
-
-```python
-import asyncio
-import base64
-import json
-from pathlib import Path
-from urllib.request import urlopen
-
-from cdpify import CdpConnection
-from cdpify.domains.page import LoadEventFiredEvent
-
-
-async def main() -> None:
-    with urlopen("http://127.0.0.1:9222/json/version", timeout=5) as response:
-        browser_url = json.load(response)["webSocketDebuggerUrl"]
-
-    async with CdpConnection(browser_url) as browser:
-        target = await browser.target.create_target(url="about:blank")
-        tab = await browser.attach(target.target_id)
-
-        await tab.page.enable()
-        async with tab.listen(LoadEventFiredEvent) as loaded:
-            navigation = await tab.page.navigate(url="https://docs.python.org/3/")
-            if navigation.error_text:
-                raise RuntimeError(navigation.error_text)
-            await loaded.next(timeout_seconds=10)
-
-        screenshot = await tab.page.capture_screenshot(format="png")
-        Path("desktop.png").write_bytes(base64.b64decode(screenshot.data))
-
-
-asyncio.run(main())
-```
-
-Chrome publishes its WebSocket URL at `/json/version`. `CdpConnection` opens
-that socket, and `browser.attach()` returns a `CdpClient` for one tab. You
-can switch tabs without changing which page the script captures.
-
-`page.enable()` turns on page events. The script starts listening **before**
-it calls `navigate()` because a fast page can finish loading before that call
-returns. Chrome sends the screenshot as a Base64 string, so the last line
-inside the block decodes `screenshot.data` into PNG bytes.
-
-## Try a mobile viewport
-
-Add this call just before `await tab.page.enable()` at the same indentation
-level. Change `desktop.png` to `mobile.png` and run the script again.
-
-```python
-await tab.emulation.set_device_metrics_override(
-    width=390,
-    height=844,
-    device_scale_factor=1,
-    mobile=True,
-)
-```
-
-Open the two images side by side. In **`mobile.png`**, the documentation links
-stack in a single column. With a device scale factor of 1, each CSS pixel
-maps to one image pixel, giving you a **390 × 844** screenshot.
-
-You can translate commands from the CDP reference the same way across all 59
-domains. Chrome's `Emulation.setDeviceMetricsOverride` becomes
-`tab.emulation.set_device_metrics_override()`, and `deviceScaleFactor` becomes
-`device_scale_factor`.
+Using 0.6.x from PyPI? Open the connection with `CdpClient(page_ws_url)`.
+See the [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md)
+for the new connection and session types.
 
 ## Explore cdpify
 
@@ -119,5 +110,4 @@ or see the [development guide](https://github.com/mathisarends/cdpify/blob/main/
 to run tests and regenerate the client. Check the
 [changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md) before upgrading.
 
-cdpify generates its API from the [official CDP specification](https://github.com/ChromeDevTools/devtools-protocol).
 The code generator was inspired by [`cdp-use`](https://github.com/browser-use/cdp-use).
