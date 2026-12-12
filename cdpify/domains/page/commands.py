@@ -102,6 +102,7 @@ class PageCommand(StrEnum):
     GENERATE_TEST_REPORT = "Page.generateTestReport"
     WAIT_FOR_DEBUGGER = "Page.waitForDebugger"
     SET_INTERCEPT_FILE_CHOOSER_DIALOG = "Page.setInterceptFileChooserDialog"
+    HANDLE_FILE_CHOOSER = "Page.handleFileChooser"
     SET_PRERENDERING_ALLOWED = "Page.setPrerenderingAllowed"
     GET_ANNOTATED_PAGE_CONTENT = "Page.getAnnotatedPageContent"
     SET_INPUT_VISUALIZATION = "Page.setInputVisualization"
@@ -419,9 +420,10 @@ class GetAdScriptAncestryResult:
 class GetSpellCheckCustomDictionaryParams:
     """
     Returns the words that the frame's document added to its spell check custom
-    dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted. Page
-    script cannot read the dictionary back; this lets developers inspect it.
-    Experimental: this API may change or be removed.
+    dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted, in the
+    form the browser stores them, which can differ from the strings the page supplied
+    (e.g. normalized). Page script cannot read the dictionary back; this lets developers
+    inspect it. Experimental: this API may change or be removed.
     """
 
     frame_id: FrameId = field(metadata={"cdp_name": "frameId"})
@@ -1293,9 +1295,61 @@ class SetInterceptFileChooserDialogParams:
     enabled: bool
     cancel: bool | None = None
     """
-    If true, cancels the dialog by emitting relevant events (if any) in addition to not
-    showing it if the interception is enabled (default: false). Experimental: this API
-    may change or be removed.
+    Deprecated: use `mode: "cancel"` instead. If true, cancels the dialog by emitting
+    relevant events (if any) in addition to not showing it if the interception is
+    enabled (default: false). Cannot be specified together with `mode`. Experimental:
+    this API may change or be removed. Deprecated in the Chrome DevTools Protocol.
+    """
+    mode: Literal["handle", "cancel"] | None = None
+    """
+    Intercepts file chooser requests in the browser process instead of the renderer,
+    allowing both `<input type="file">` and File System Access pickers
+    (`showOpenFilePicker`, `showSaveFilePicker`, `showDirectoryPicker`) to be
+    intercepted. `Page.fileChooserOpened` omits `backendNodeId` when `mode` is
+    specified. - `handle`: emits `Page.fileChooserOpened` with `requestId` and waits for
+    `Page.handleFileChooser` to accept or cancel the dialog. - `cancel`: emits
+    `Page.fileChooserOpened` without `requestId` and cancels the dialog immediately.
+    When omitted, falls back to legacy renderer-side interception. When multiple
+    sessions on the same target specify `mode`, `Page.fileChooserOpened` is broadcast to
+    all of them; if any session uses `mode: "cancel"`, `Page.fileChooserOpened` is
+    emitted without `requestId` and the dialog is canceled immediately; otherwise the
+    first `Page.handleFileChooser` response wins and the chooser is canceled once all
+    participating sessions disable interception, call `Page.disable`, or disconnect.
+    Mixing `mode` with legacy interception across different sessions on the same target
+    is rejected with an error. If another intercepted chooser opens while one is
+    pending, the earlier pending chooser is canceled (concurrent `<input type="file">`
+    requests are instead rejected before interception). `mode: "handle"` requires local
+    file access permissions. Ignored when `enabled` is false. Experimental: this API may
+    change or be removed.
+    """
+
+
+@dataclass(kw_only=True, slots=True)
+class HandleFileChooserParams:
+    """
+    Accepts or cancels a file chooser dialog that was intercepted via
+    `Page.setInterceptFileChooserDialog` with `mode: "handle"`. When `action` is
+    `accept` for a directory picker, the follow-up directory confirmation prompt is also
+    accepted. Restricted-directory dialogs and permission requests made later by the
+    page are not affected. Experimental: this API may change or be removed.
+    """
+
+    request_id: str = field(metadata={"cdp_name": "requestId"})
+    """
+    Identifier from `Page.fileChooserOpened` for the file chooser request to handle.
+    """
+    action: Literal["accept", "cancel"]
+    """
+    Action to take: 'accept' to select `paths` (canceling the dialog if the paths
+    cannot be selected for the requested dialog type) or 'cancel' to dismiss the dialog.
+    """
+    paths: list[str] | None = None
+    """
+    Non-empty array of absolute file or directory paths to select when action is
+    'accept'. The paths must not contain '.' or '..' components or null characters. On
+    Windows, their components must not end with a dot or a space, a colon is only
+    allowed in the drive letter, and the Win32 file and device namespace prefixes are
+    not allowed. Required for `accept` and ignored for `cancel`.
     """
 
 

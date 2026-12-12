@@ -371,6 +371,13 @@ class Request:
     True when the resource request is ad-related. Experimental: this API may change or
     be removed.
     """
+    ad_provenance: AdProvenance | None = field(
+        default=None, metadata={"cdp_name": "adProvenance"}
+    )
+    """
+    The provenance of an ad resource request, if it is ad-related and provenance is
+    available. Experimental: this API may change or be removed.
+    """
 
 
 @dataclass(kw_only=True, slots=True)
@@ -2231,15 +2238,16 @@ class DeviceBoundSessionFetchResult(CDPStrEnum):
     CROSS_ORIGIN_REGISTRATION_SITE_NOT_INCLUDED = (
         "CrossOriginRegistrationSiteNotIncluded"
     )
-    INVALID_PRE_PROVISIONED_KEY_INITIATOR_MISSING = (
-        "InvalidPreProvisionedKeyInitiatorMissing"
-    )
     PRE_PROVISIONED_KEY_ACCESS_NOT_GRANTED = "PreProvisionedKeyAccessNotGranted"
     PRE_PROVISIONED_KEY_NOT_FOUND = "PreProvisionedKeyNotFound"
     ATTESTATION_CERTIFICATION_ERROR = "AttestationCertificationError"
     ATTESTATION_SIGNING_ERROR = "AttestationSigningError"
     FEDERATED_REGISTRATION_REDIRECTED = "FederatedRegistrationRedirected"
     CROSS_SITE_REFRESH_SESSION_CONFIG = "CrossSiteRefreshSessionConfig"
+    PRE_PROVISIONED_KEY_IN_USE = "PreProvisionedKeyInUse"
+    PRE_PROVISIONED_KEY_DELETED_DURING_REGISTRATION = (
+        "PreProvisionedKeyDeletedDuringRegistration"
+    )
 
 
 @dataclass(kw_only=True, slots=True)
@@ -2437,3 +2445,10 @@ class LoadNetworkResourceOptions:
 
     disable_cache: bool = field(metadata={"cdp_name": "disableCache"})
     include_credentials: bool = field(metadata={"cdp_name": "includeCredentials"})
+    loader_id: LoaderId | None = field(default=None, metadata={"cdp_name": "loaderId"})
+    """
+    Loader id of the document to get the resource for. If specified, the command fails
+    unless that document is still the current document of the frame. If omitted, the
+    resource is fetched on behalf of whichever document is current in the frame. Ignored
+    for worker targets.
+    """

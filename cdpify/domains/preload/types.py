@@ -252,6 +252,7 @@ class PrerenderFinalStatus(CDPStrEnum):
     CROSS_DOCUMENT_RESTART = "CrossDocumentRestart"
     PREFETCH_FAILED_CROSS_ORIGIN_SUBFRAME = "PrefetchFailedCrossOriginSubframe"
     UNEXPECTED_MAIN_FRAME_NAVIGATION = "UnexpectedMainFrameNavigation"
+    AUDIO_OUTPUT = "AudioOutput"
 
 
 class PreloadingStatus(CDPStrEnum):

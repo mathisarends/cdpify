@@ -24,6 +24,9 @@ if TYPE_CHECKING:
         BlockedByResponseIssueDetails,
         BlockedByResponseReason,
         BounceTrackingIssueDetails,
+        BuiltInAIApi,
+        BuiltInAIIssueDetails,
+        BuiltInAIIssueReason,
         ClientHintIssueDetails,
         ClientHintIssueReason,
         ConnectionAllowlistError,
@@ -85,8 +88,11 @@ if TYPE_CHECKING:
         UnencodedDigestIssueDetails,
         UserReidentificationIssueDetails,
         UserReidentificationIssueType,
+        ViewportFitCoverMissingSafeAreaInsetTopIssueDetails,
         WebInstallIssueDetails,
         WebInstallIssueReason,
+        WebMCPToolRejectionIssueDetails,
+        WebMCPToolRejectionReason,
     )
 
 __all__ = [
@@ -99,6 +105,9 @@ __all__ = [
     "BlockedByResponseIssueDetails",
     "BlockedByResponseReason",
     "BounceTrackingIssueDetails",
+    "BuiltInAIApi",
+    "BuiltInAIIssueDetails",
+    "BuiltInAIIssueReason",
     "CheckFormsIssuesResult",
     "ClientHintIssueDetails",
     "ClientHintIssueReason",
@@ -164,8 +173,11 @@ __all__ = [
     "UnencodedDigestIssueDetails",
     "UserReidentificationIssueDetails",
     "UserReidentificationIssueType",
+    "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails",
     "WebInstallIssueDetails",
     "WebInstallIssueReason",
+    "WebMCPToolRejectionIssueDetails",
+    "WebMCPToolRejectionReason",
 ]
 
 __getattr__, __dir__ = lazy_exports(
@@ -180,6 +192,9 @@ __getattr__, __dir__ = lazy_exports(
         "BlockedByResponseIssueDetails": (".types", "BlockedByResponseIssueDetails"),
         "BlockedByResponseReason": (".types", "BlockedByResponseReason"),
         "BounceTrackingIssueDetails": (".types", "BounceTrackingIssueDetails"),
+        "BuiltInAIApi": (".types", "BuiltInAIApi"),
+        "BuiltInAIIssueDetails": (".types", "BuiltInAIIssueDetails"),
+        "BuiltInAIIssueReason": (".types", "BuiltInAIIssueReason"),
         "CheckFormsIssuesResult": (".commands", "CheckFormsIssuesResult"),
         "ClientHintIssueDetails": (".types", "ClientHintIssueDetails"),
         "ClientHintIssueReason": (".types", "ClientHintIssueReason"),
@@ -293,7 +308,16 @@ __getattr__, __dir__ = lazy_exports(
             "UserReidentificationIssueDetails",
         ),
         "UserReidentificationIssueType": (".types", "UserReidentificationIssueType"),
+        "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails": (
+            ".types",
+            "ViewportFitCoverMissingSafeAreaInsetTopIssueDetails",
+        ),
         "WebInstallIssueDetails": (".types", "WebInstallIssueDetails"),
         "WebInstallIssueReason": (".types", "WebInstallIssueReason"),
+        "WebMCPToolRejectionIssueDetails": (
+            ".types",
+            "WebMCPToolRejectionIssueDetails",
+        ),
+        "WebMCPToolRejectionReason": (".types", "WebMCPToolRejectionReason"),
     },
 )

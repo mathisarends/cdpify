@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal
 
+from cdpify.domains import io
+
 from .types import (
     MemoryDumpLevelOfDetail,
     StreamCompression,
@@ -18,12 +20,31 @@ from .types import (
 
 
 class TracingCommand(StrEnum):
+    CLONE = "Tracing.clone"
     END = "Tracing.end"
+    FLUSH = "Tracing.flush"
     GET_CATEGORIES = "Tracing.getCategories"
     GET_TRACK_EVENT_DESCRIPTOR = "Tracing.getTrackEventDescriptor"
     RECORD_CLOCK_SYNC_MARKER = "Tracing.recordClockSyncMarker"
     REQUEST_MEMORY_DUMP = "Tracing.requestMemoryDump"
     START = "Tracing.start"
+
+
+@dataclass(kw_only=True, slots=True)
+class CloneResult:
+    stream: io.StreamHandle
+    """
+    A handle of the stream that holds the snapshot as an uncompressed Perfetto protobuf
+    trace, regardless of the session's `streamFormat` and `streamCompression`.
+    """
+
+
+@dataclass(kw_only=True, slots=True)
+class FlushResult:
+    success: bool
+    """
+    Whether all data sources acknowledged the flush before it timed out.
+    """
 
 
 @dataclass(kw_only=True, slots=True)
