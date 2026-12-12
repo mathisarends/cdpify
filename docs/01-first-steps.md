@@ -71,21 +71,21 @@ def find_page_websocket_url() -> str:
 ```python
 import asyncio
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 from cdpify.domains.page import LoadEventFiredEvent
 
 
 async def main() -> None:
-    async with CdpClient(find_page_websocket_url()) as client:
-        await client.page.enable()
+    async with CdpConnection(find_page_websocket_url()) as connection:
+        await connection.page.enable()
 
-        async with client.listen(LoadEventFiredEvent) as loaded:
-            navigation = await client.page.navigate(url="https://example.com")
+        async with connection.listen(LoadEventFiredEvent) as loaded:
+            navigation = await connection.page.navigate(url="https://example.com")
             if navigation.error_text:
                 raise RuntimeError(navigation.error_text)
             await loaded.next(timeout_seconds=10)
 
-        result = await client.runtime.evaluate(
+        result = await connection.runtime.evaluate(
             expression="document.title",
             return_by_value=True,
         )
@@ -95,21 +95,21 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`async with CdpClient(...)` connects on entry and disconnects on exit. You can
-also call `await client.connect()` and `await client.disconnect()` yourself.
+`async with CdpConnection(...)` connects on entry and disconnects on exit. You can
+also call `await connection.connect()` and `await connection.disconnect()` yourself.
 
 ## Domains and commands
 
-Every CDP domain is a lazy property on `CdpClient` (and on
-[`CdpSession`](03-sessions.md)). Domain names become `snake_case`:
+Every CDP domain is a lazy property on `CdpConnection` (and on
+[`CdpClient`](03-sessions.md)). Domain names become `snake_case`:
 
 | CDP | Python |
 | --- | --- |
-| `Page.navigate` | `client.page.navigate(...)` |
-| `Runtime.evaluate` | `client.runtime.evaluate(...)` |
-| `DOM.getDocument` | `client.dom.get_document(...)` |
-| `IndexedDB.requestData` | `client.indexed_db.request_data(...)` |
-| `LayerTree.enable` | `client.layer_tree.enable()` |
+| `Page.navigate` | `connection.page.navigate(...)` |
+| `Runtime.evaluate` | `connection.runtime.evaluate(...)` |
+| `DOM.getDocument` | `connection.dom.get_document(...)` |
+| `IndexedDB.requestData` | `connection.indexed_db.request_data(...)` |
+| `LayerTree.enable` | `connection.layer_tree.enable()` |
 
 Parameters are keyword arguments in `snake_case`, and results are typed
 dataclasses whose fields are `snake_case` too. `cdpify` converts to and from
@@ -118,7 +118,7 @@ CDP's `camelCase` wire format for you:
 ```python
 # Wire: {"method": "Runtime.evaluate",
 #        "params": {"expression": "1 + 1", "returnByValue": true}}
-result = await client.runtime.evaluate(expression="1 + 1", return_by_value=True)
+result = await connection.runtime.evaluate(expression="1 + 1", return_by_value=True)
 print(result.result.value)       # 2
 print(result.exception_details)  # None
 ```
@@ -130,7 +130,7 @@ markers, so your editor's hover is often all the reference you need.
 ### Imports
 
 Each domain is a package under `cdpify.domains`, named like its accessor
-(`cdpify.domains.indexed_db` for `client.indexed_db`), exporting its events,
+(`cdpify.domains.indexed_db` for `connection.indexed_db`), exporting its events,
 types and result models:
 
 ```python
@@ -189,7 +189,7 @@ contain enum members, including inside nested models and lists:
 ```python
 from cdpify.domains.network import LoadingFailedEvent, NetworkEvent, ResourceType
 
-async for event in client.listen(LoadingFailedEvent):
+async for event in connection.listen(LoadingFailedEvent):
     assert event.__cdp_event__ is NetworkEvent.LOADING_FAILED
     if event.type is ResourceType.FETCH:
         print(event.error_text)
@@ -225,7 +225,7 @@ brand-new experimental ones, use `execute()` with the wire name and a
 `camelCase` parameter dictionary. The result is the raw response dictionary:
 
 ```python
-result = await client.execute(
+result = await connection.execute(
     "Runtime.evaluate",
     {"expression": "1 + 1", "returnByValue": True},
 )

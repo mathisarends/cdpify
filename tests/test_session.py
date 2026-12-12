@@ -6,8 +6,12 @@ from unittest.mock import AsyncMock, call
 
 import pytest
 
-from cdpify import CdpClient, CdpSession, CDPSessionClosedError
-from cdpify.error import CDPStreamClosedError
+from cdpify import (
+    CdpClient,
+    CdpConnection,
+    CDPSessionClosedError,
+    CDPStreamClosedError,
+)
 from cdpify.transport import TransportEvent
 
 
@@ -25,6 +29,7 @@ class _Transport:
         self._events: asyncio.Queue[TransportEvent | None] = asyncio.Queue()
 
     async def connect(self) -> None:
+        self._events = asyncio.Queue()
         self.is_connected = True
 
     async def disconnect(self) -> None:
@@ -46,10 +51,12 @@ class _Transport:
 async def test_attach_requests_flat_session_and_routes_commands() -> None:
     transport = _Transport()
     transport.execute.return_value = {"sessionId": "session-1"}
-    client = CdpClient(transport=transport)  # type: ignore[arg-type]
+    connection = CdpConnection(transport=transport)
 
-    session = await client.attach("target-1")
-    await session.page.enable()
+    client = await connection.attach("target-1")
+    assert isinstance(client, CdpClient)
+    assert client.session_id == "session-1"
+    await client.page.enable()
 
     assert transport.execute.await_args_list == [
         call(
@@ -67,31 +74,66 @@ async def test_attach_requests_flat_session_and_routes_commands() -> None:
     ]
 
 
-def test_client_creates_immutable_session_view() -> None:
+def test_connection_and_bound_client_have_distinct_lifetimes() -> None:
     transport = _Transport()
-    client = CdpClient(transport=transport)  # type: ignore[arg-type]
+    connection = CdpConnection(transport=transport)
 
-    session = client.bind_session("session-1")
+    client = connection.for_session("session-1")
     transport.execute.assert_not_called()
 
-    assert isinstance(session, CdpSession)
-    assert session.session_id == "session-1"
-    assert not hasattr(session, "switch_to")
+    assert not isinstance(connection, CdpClient)
+    assert not hasattr(connection, "session_id")
+    assert not hasattr(connection, "detach")
+    assert type(client) is CdpClient
+    assert client.session_id == "session-1"
+    connection_only = {
+        "connect",
+        "disconnect",
+        "transport",
+        "is_connected",
+        "attach",
+        "for_session",
+        "listen_all",
+        "listen_all_raw",
+    }
+    assert connection_only <= set(dir(connection))
+    assert connection_only.isdisjoint(dir(client))
+    assert not hasattr(connection, "bind_session")
     with pytest.raises(AttributeError):
-        session.session_id = "session-2"  # type: ignore[misc]
+        client.session_id = "session-2"  # type: ignore[misc]
+
+
+@pytest.mark.asyncio
+async def test_domains_cannot_be_reassigned_to_a_different_route() -> None:
+    transport = _Transport()
+    connection = CdpConnection(transport=transport)
+    first = connection.for_session("A")
+    second = connection.for_session("B")
+    assert first.page is first.page
+    assert first.page is not second.page
+    with pytest.raises(AttributeError):
+        first.page = second.page  # type: ignore[misc]
+    with pytest.raises(AttributeError):
+        connection.page = first.page  # type: ignore[misc]
+    await first.page.enable()
+    await connection.page.enable()
+    assert [c.kwargs["session_id"] for c in transport.execute.await_args_list] == [
+        "A",
+        None,
+    ]
 
 
 def test_rejects_empty_session_id() -> None:
-    client = CdpClient(transport=_Transport())  # type: ignore[arg-type]
+    connection = CdpConnection(transport=_Transport())
 
     with pytest.raises(ValueError, match="must not be empty"):
-        client.bind_session("")
+        connection.for_session("")
 
 
 @pytest.mark.asyncio
 async def test_generated_commands_are_bound_to_session() -> None:
     transport = _Transport()
-    session = CdpClient(transport=transport).bind_session("session-2")  # type: ignore[arg-type]
+    session = CdpConnection(transport=transport).for_session("session-2")
 
     await session.page.enable()
 
@@ -108,7 +150,7 @@ async def test_generated_commands_are_bound_to_session() -> None:
 @pytest.mark.asyncio
 async def test_low_level_execute_cannot_override_bound_session() -> None:
     transport = _Transport()
-    session = CdpClient(transport=transport).bind_session("session-2")  # type: ignore[arg-type]
+    session = CdpConnection(transport=transport).for_session("session-2")
 
     with pytest.raises(TypeError):
         await session.execute("Page.enable", {}, None)  # type: ignore[call-arg]
@@ -134,9 +176,9 @@ async def test_low_level_execute_cannot_override_bound_session() -> None:
 @pytest.mark.asyncio
 async def test_sessions_are_safe_to_use_concurrently() -> None:
     transport = _Transport()
-    client = CdpClient(transport=transport)  # type: ignore[arg-type]
-    session_a = client.bind_session("A")
-    session_b = client.bind_session("B")
+    connection = CdpConnection(transport=transport)
+    session_a = connection.for_session("A")
+    session_b = connection.for_session("B")
 
     await asyncio.gather(
         session_a.page.enable(),
@@ -166,9 +208,9 @@ async def test_sessions_are_safe_to_use_concurrently() -> None:
 @pytest.mark.asyncio
 async def test_session_listener_filters_other_sessions() -> None:
     transport = _Transport()
-    client = CdpClient(transport=transport)  # type: ignore[arg-type]
-    await client.connect()
-    stream = client.bind_session("A").listen(_Event, timeout_seconds=1.0)
+    connection = CdpConnection(transport=transport)
+    await connection.connect()
+    stream = connection.for_session("A").listen(_Event, timeout_seconds=1.0)
     next_event = asyncio.create_task(anext(stream))
     await asyncio.sleep(0)
 
@@ -177,38 +219,106 @@ async def test_session_listener_filters_other_sessions() -> None:
 
     assert await asyncio.wait_for(next_event, timeout=1.0) == _Event(value=1)
     await stream.aclose()
-    await client.disconnect()
+    await connection.disconnect()
 
 
 @pytest.mark.asyncio
-async def test_detached_session_cannot_send_or_subscribe_again() -> None:
+async def test_detach_invalidates_all_clients_for_one_session() -> None:
     transport = _Transport()
-    client = CdpClient(transport=transport)
-    async with client:
-        tab = client.bind_session("A")
-        domain = tab.page
-        events = tab.listen_raw()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("A")
+        page = client.page
+        other = connection.for_session("A")
+        events = client.listen_raw()
         transport.emit(TransportEvent("Target.detachedFromTarget", {"sessionId": "A"}))
         with pytest.raises(CDPStreamClosedError):
-            await events.next(timeout_seconds=1.0)
-
+            await events.next(timeout_seconds=1)
         with pytest.raises(CDPSessionClosedError) as error:
-            tab.listen(_Event)
+            await page.enable()
         assert error.value.session_id == "A"
         with pytest.raises(CDPSessionClosedError):
-            client.bind_session("A").listen_raw()
+            await other.execute("Page.enable")
         with pytest.raises(CDPSessionClosedError):
-            await domain.enable()
+            client.listen(_Event)
         with pytest.raises(CDPSessionClosedError):
-            await tab.execute("Page.enable")
-        with pytest.raises(CDPSessionClosedError):
-            await client.execute("Page.enable", session_id="A")
+            connection.for_session("A").listen_raw()
         transport.execute.assert_not_awaited()
-        await client.bind_session("B").page.enable()
+        await connection.for_session("B").page.enable()
+        assert transport.execute.await_args.kwargs["session_id"] == "B"
 
-    async with client:
+
+@pytest.mark.asyncio
+async def test_reconnect_does_not_reactivate_old_clients() -> None:
+    transport = _Transport()
+    connection = CdpConnection(transport=transport)
+    async with connection:
+        old = connection.for_session("A")
+        cached = old.page
+    async with connection:
         with pytest.raises(CDPSessionClosedError):
-            tab.listen_raw()
+            await cached.enable()
         with pytest.raises(CDPSessionClosedError):
-            await domain.enable()
-        await client.bind_session("A").page.enable()
+            old.listen_raw()
+        with pytest.raises(CDPSessionClosedError):
+            await old.detach()
+        await connection.for_session("A").page.enable()
+        transport.execute.assert_awaited_once_with(
+            method="Page.enable", params={}, session_id="A", timeout_seconds=None
+        )
+
+
+@pytest.mark.asyncio
+async def test_attach_cannot_bind_an_old_reply_after_reconnect() -> None:
+    transport = _Transport()
+    connection = CdpConnection(transport=transport)
+
+    async def delayed_reply(**kwargs: object) -> dict[str, str]:
+        await connection.disconnect()
+        await connection.connect()
+        return {"sessionId": "A"}
+
+    transport.execute.side_effect = delayed_reply
+    async with connection:
+        with pytest.raises(CDPSessionClosedError) as error:
+            await connection.attach("target")
+        assert error.value.session_id == "A"
+        assert connection.is_connected
+
+
+@pytest.mark.asyncio
+async def test_detach_uses_root_and_ends_the_session_even_without_an_event() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        first = connection.for_session("A")
+        alias = connection.for_session("A")
+        cached = alias.page
+        async with alias.listen_raw() as events:
+            await first.detach()
+            with pytest.raises(CDPStreamClosedError):
+                await events.next(timeout_seconds=1)
+        with pytest.raises(CDPSessionClosedError):
+            await cached.enable()
+        with pytest.raises(CDPSessionClosedError):
+            await alias.detach()
+        with pytest.raises(CDPSessionClosedError):
+            await connection.for_session("A").execute("Page.enable")
+        transport.execute.assert_awaited_once_with(
+            method="Target.detachFromTarget",
+            params={"sessionId": "A"},
+            session_id=None,
+            timeout_seconds=None,
+        )
+        await connection.for_session("B").page.enable()
+        assert transport.execute.await_args.kwargs["session_id"] == "B"
+
+
+@pytest.mark.asyncio
+async def test_unsuccessful_detach_leaves_session_usable() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("A")
+        transport.execute.side_effect = [RuntimeError("detach failed"), {}]
+        with pytest.raises(RuntimeError, match="detach failed"):
+            await client.detach()
+        await client.page.enable()
+        assert transport.execute.await_args.kwargs["session_id"] == "A"

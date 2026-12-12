@@ -10,7 +10,7 @@ import time
 import pytest
 import pytest_asyncio
 
-from cdpify import CdpClient, CDPTimeoutError
+from cdpify import CdpClient, CdpConnection, CDPTimeoutError
 from cdpify.domains.page import LoadEventFiredEvent
 from cdpify.domains.runtime import CallArgument
 from cdpify.error import CDPSessionClosedError, CDPStreamClosedError
@@ -73,19 +73,19 @@ def browser_url(tmp_path_factory):
 
 
 @pytest_asyncio.fixture
-async def browser(browser_url):
-    async with CdpClient(browser_url) as client:
-        yield client
+async def connection(browser_url):
+    async with CdpConnection(browser_url) as connected:
+        yield connected
 
 
-async def page(client):
-    target = await client.target.create_target(url="about:blank")
-    return await client.attach(target.target_id)
+async def page(connection: CdpConnection) -> CdpClient:
+    target = await connection.target.create_target(url="about:blank")
+    return await connection.attach(target.target_id)
 
 
 @pytest.mark.asyncio
-async def test_typed_null_and_undefined_remain_distinct(browser) -> None:
-    tab = await page(browser)
+async def test_typed_null_and_undefined_remain_distinct(connection) -> None:
+    tab = await page(connection)
     root = await tab.runtime.evaluate(expression="globalThis")
     for arguments, expected in [
         ([CallArgument(value=None)], "null"),
@@ -101,12 +101,12 @@ async def test_typed_null_and_undefined_remain_distinct(browser) -> None:
 
 
 @pytest.mark.asyncio
-async def test_event_subscription_is_active_before_navigation(browser) -> None:
-    tab = await page(browser)
+async def test_event_subscription_is_active_before_navigation(connection) -> None:
+    tab = await page(connection)
     await tab.page.enable()
     async with (
         tab.listen(LoadEventFiredEvent) as typed,
-        browser.listen_all_raw("Page.loadEventFired") as raw,
+        connection.listen_all_raw("Page.loadEventFired") as raw,
     ):
         result = await tab.page.navigate(url="data:text/html,<title>cdpify</title>")
         assert result.frame_id
@@ -117,10 +117,10 @@ async def test_event_subscription_is_active_before_navigation(browser) -> None:
 
 
 @pytest.mark.asyncio
-async def test_session_events_end_when_chrome_detaches_target(browser) -> None:
-    tab = await page(browser)
+async def test_session_events_end_when_chrome_detaches_target(connection) -> None:
+    tab = await page(connection)
     async with tab.listen_raw() as events:
-        await browser.target.detach_from_target(session_id=tab.session_id)
+        await connection.target.detach_from_target(session_id=tab.session_id)
 
         with pytest.raises(CDPStreamClosedError):
             while True:
@@ -130,14 +130,14 @@ async def test_session_events_end_when_chrome_detaches_target(browser) -> None:
         tab.listen_raw()
     with pytest.raises(CDPSessionClosedError):
         await tab.page.enable()
-    assert browser.is_connected
+    assert connection.is_connected
 
 
 @pytest.mark.asyncio
 async def test_connection_stays_usable_after_outer_timeout(
-    browser,
+    connection,
 ) -> None:
-    tab = await page(browser)
+    tab = await page(connection)
     with pytest.raises(TimeoutError) as error:
         async with asyncio.timeout(0.05):
             await tab.runtime.evaluate(
@@ -160,10 +160,42 @@ async def test_large_payload_backends_and_compression(
         "orjson",
         None if backend == "json" else pytest.importorskip("orjson"),
     )
-    async with CdpClient(browser_url, compression=compression) as client:
+    async with CdpConnection(browser_url, compression=compression) as client:
         tab = await page(client)
         value = "Grüße 🌍" * 20000
         result = await tab.runtime.evaluate(
             expression=json.dumps(value), return_by_value=True
         )
         assert result.result.value == value
+
+
+@pytest.mark.asyncio
+async def test_switching_tabs_preserves_command_routes(
+    connection: CdpConnection,
+) -> None:
+    first = await page(connection)
+    second = await page(connection)
+    await first.runtime.evaluate(expression="document.title = 'first'")
+    await second.runtime.evaluate(expression="document.title = 'second'")
+    await second.page.bring_to_front()
+    title = await first.runtime.evaluate(expression="document.title")
+    assert title.result.value == "first"
+    await first.page.bring_to_front()
+    title = await second.execute("Runtime.evaluate", {"expression": "document.title"})
+    assert title["result"]["value"] == "second"
+
+
+@pytest.mark.asyncio
+async def test_detach_releases_only_one_attachment(connection: CdpConnection) -> None:
+    target = await connection.target.create_target(url="about:blank")
+    first = await connection.attach(target.target_id)
+    second = await connection.attach(target.target_id)
+    assert first.session_id != second.session_id
+    async with first.listen_raw() as events:
+        await first.detach()
+        with pytest.raises(CDPStreamClosedError):
+            await events.next(timeout_seconds=2)
+    with pytest.raises(CDPSessionClosedError):
+        await first.page.enable()
+    result = await second.runtime.evaluate(expression="2 + 2")
+    assert result.result.value == 4

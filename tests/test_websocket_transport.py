@@ -146,11 +146,11 @@ async def test_disconnect_fails_waiting_commands_and_closes_socket(
 
 @pytest.mark.asyncio
 async def test_client_forwards_explicit_connection_options(monkeypatch) -> None:
-    from cdpify import CdpClient
+    from cdpify import CdpConnection
 
     dial = AsyncMock(return_value=_ScriptedWebSocket([]))
     monkeypatch.setattr(websocket_module, "connect", dial)
-    client = CdpClient(
+    client = CdpConnection(
         "ws://example",
         compression="deflate",
         open_timeout_seconds=4,

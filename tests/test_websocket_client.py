@@ -9,7 +9,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 from websockets.http11 import Request
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 from cdpify.error import CDPConnectionError, CDPStreamClosedError
 from cdpify.transports import websocket as websocket_module
 
@@ -56,14 +56,14 @@ async def test_websocket_client_routes_bursts_without_blocking_responses(
 
     async with serve(respond, "127.0.0.1", 0) as server:
         port = server.sockets[0].getsockname()[1]
-        async with CdpClient(
+        async with CdpConnection(
             f"ws://127.0.0.1:{port}",
             max_queue_size=2,
             overflow="drop_oldest",
             compression=compression,
         ) as client:
             root_events = client.listen(_Event)
-            session_events = client.bind_session("S1").listen(_Event, max_queue_size=1)
+            session_events = client.for_session("S1").listen(_Event, max_queue_size=1)
             all_events = client.listen_all(_Event, max_queue_size=0)
 
             result = await client.execute("Test.command", timeout_seconds=2.0)
@@ -102,7 +102,7 @@ async def test_browser_closure_ends_listeners_and_client_can_reconnect() -> None
 
     async with serve(respond_and_close, "127.0.0.1", 0) as server:
         port = server.sockets[0].getsockname()[1]
-        client = CdpClient(f"ws://127.0.0.1:{port}", max_queue_size=1)
+        client = CdpConnection(f"ws://127.0.0.1:{port}", max_queue_size=1)
         for expected in (1, 2):
             async with client:
                 events = client.listen(_Event)
@@ -135,7 +135,7 @@ async def test_overlapping_connects_open_only_one_socket(
         hold_connection, "127.0.0.1", 0, process_request=hold_handshake
     ) as server:
         port = server.sockets[0].getsockname()[1]
-        client = CdpClient(f"ws://127.0.0.1:{port}")
+        client = CdpConnection(f"ws://127.0.0.1:{port}")
         connection = client.transport if direct_transport else client
 
         async def connect_again() -> None:
@@ -173,7 +173,7 @@ async def test_failed_callback_connection_closes_existing_subscriptions(
         raise OSError("Connection refused")
 
     monkeypatch.setattr(websocket, "connect", fail)
-    client = CdpClient("ws://example", max_queue_size=1)
+    client = CdpConnection("ws://example", max_queue_size=1)
     events = client.listen(_Event)
 
     with pytest.raises(CDPConnectionError, match="Connection refused"):
@@ -209,7 +209,7 @@ async def test_disconnect_waits_for_shared_cleanup(
 ) -> None:
     socket = _ClosingWebSocket()
     monkeypatch.setattr(websocket_module, "connect", AsyncMock(return_value=socket))
-    client = CdpClient("ws://example")
+    client = CdpConnection("ws://example")
     await client.connect()
     events = client.listen(_Event)
     if browser_closes:

@@ -1,9 +1,11 @@
 # Level 3: Multiple targets
 
-A Chrome instance hosts many *targets*: tabs, iframes, service workers and
-more. With a browser-level connection you can control all of them over one
-WebSocket using CDP's flat session mode. In `cdpify` each attached target is a
-`CdpSession`.
+A browser WebSocket can control several targets, including tabs, iframes and
+workers. `CdpConnection` owns that WebSocket. Each `CdpClient` sends commands
+and receives events on one session.
+
+A **target ID** identifies the tab or other target. A **session ID** identifies
+an attachment to it. Two attachments to the same tab have different session IDs.
 
 ## Connect to the browser
 
@@ -19,99 +21,100 @@ with urlopen("http://localhost:9222/json/version", timeout=5) as response:
 
 ## Attach to a target
 
-`await client.attach(target_id)` sends `Target.attachToTarget` with
-`flatten=True` and returns a `CdpSession` bound to the new session ID:
+`await connection.attach(target_id)` sends `Target.attachToTarget` with
+`flatten=True`. The returned client has a read-only `session_id` of type `str`.
 
 ```python
-from cdpify import CdpClient
+from cdpify import CdpConnection
 
-async with CdpClient(browser_ws_url) as client:
-    created = await client.target.create_target(url="about:blank")
-    tab = await client.attach(created.target_id)
-
+async with CdpConnection(browser_ws_url) as connection:
+    created = await connection.target.create_target(url="about:blank")
+    tab = await connection.attach(created.target_id)
     await tab.page.enable()
     await tab.page.navigate(url="https://example.com")
-    await tab.runtime.evaluate(expression="console.log('Hello from cdpify')")
 ```
 
-A `CdpSession` has the same domain properties as `CdpClient` (`tab.page`,
-`tab.network`, …), plus `listen()`, `listen_raw()`, `execute()` and the
-read-only `session_id` property. Everything it sends is routed to its target.
+Both objects expose the generated domains, `execute()`, `listen()` and
+`listen_raw()`. Chrome determines which commands a given target supports.
+
+## Switching tabs
+
+Keep a client for each tab you want to use. Bringing a tab to the front
+changes what Chrome displays. Commands on the other client still reach the
+other tab, even while it is in the background.
+
+```python
+async with CdpConnection(browser_ws_url) as connection:
+    a = await connection.target.create_target(url="about:blank")
+    b = await connection.target.create_target(url="about:blank")
+    first = await connection.attach(a.target_id)
+    second = await connection.attach(b.target_id)
+
+    await first.runtime.evaluate(expression="document.title = 'First'")
+    await second.page.bring_to_front()
+    title = await first.runtime.evaluate(expression="document.title")
+    print(title.result.value)  # First
+    await first.page.bring_to_front()
+    await second.detach()  # The second tab stays open.
+    await connection.target.close_target(target_id=b.target_id)
+```
 
 ## Bind an existing session
 
-If you already know a session ID, for example from a
-`Target.attachedToTarget` event or auto-attach, create a view without sending
-any command:
+When Chrome reports an existing flat session, for example in a
+`Target.attachedToTarget` event, bind it locally with `for_session()`.
+This sends no command and leaves the foreground tab unchanged.
 
 ```python
-tab = client.bind_session(session_id)
+tab = connection.for_session(session_id)
+await tab.page.enable()
+await tab.execute("Runtime.evaluate", {"expression": "1 + 1"})
 ```
-
-`bind_session()` is purely local and cheap; call it as often as you like.
 
 ## Concurrency
 
-Session views are immutable and safe to use from concurrent tasks. Commands on
-different sessions run in parallel over the same connection:
+Clients keep their routes when shared between tasks. Given two open sessions:
 
 ```python
-tab_a = client.bind_session(session_a)
-tab_b = client.bind_session(session_b)
+import asyncio
 
 title_a, title_b = await asyncio.gather(
-    tab_a.runtime.evaluate(expression="document.title", return_by_value=True),
-    tab_b.runtime.evaluate(expression="document.title", return_by_value=True),
+    first.runtime.evaluate(expression="document.title"),
+    second.runtime.evaluate(expression="document.title"),
 )
 ```
 
 ## Session events
 
-`tab.listen(Event)` yields only that session's events, and
-`client.listen_all(Event)` yields events from every scope together with their
-session ID. When Chrome detaches a session, its subscriptions end. See
-[Events](02-events.md#scopes-root-session-all) for details.
+`tab.listen(Event)` yields only that session's events.
+`connection.listen(Event)` yields root events. `connection.listen_all(Event)`
+yields events from every scope together with their session IDs. See
+[Events](02-events.md#scopes-root-session-all).
 
 ## When a session ends
 
-When Chrome reports that a session detached (the tab closed, or you called
-`Target.detachFromTarget`):
+`await tab.detach()` releases the session. Chrome also reports detachment
+when a target closes. In either case, all clients bound to that session
+share its lifetime, including clients obtained through `for_session()`.
 
-- existing subscriptions of that session deliver their buffered events and then
-  end;
-- new subscriptions and commands on that session raise
-  `CDPSessionClosedError` locally, without a round trip to Chrome.
+- Existing subscriptions drain their buffered events and then end.
+- New commands and subscriptions raise `CDPSessionClosedError` locally.
+- Other sessions on the same target remain usable after a single detach.
 
-Session views belong to one connection. After the client reconnects, attach
-or bind the session again on the new connection.
-
-```python
-from cdpify import CDPSessionClosedError
-
-try:
-    await tab.page.reload()
-except CDPSessionClosedError:
-    tab = await client.attach(target_id)  # re-attach if the target still exists
-```
+After reconnecting, attach again or bind a session on the new connection.
+Previously cached domain objects still belong to the old connection.
 
 ## Routing vs. `sessionId` parameters
 
-Session routing is transport metadata, not a command parameter, so generated
-methods never accept an extra routing `session_id`. Parameters that the CDP
-specification itself calls `sessionId`, such as on
-`Target.detachFromTarget`, stay regular typed parameters.
-
-For raw commands, the root client takes an optional routing session ID, while a
-session's `execute()` is always bound to its own session:
-
-```python
-await client.execute("Page.enable", session_id=session_a)
-await tab.execute("Runtime.evaluate", {"expression": "1 + 1"})
-```
+Choose the route for both generated and raw commands through the receiver.
+Protocol parameters called `sessionId` remain regular typed parameters.
+`client.detach()` sends `Target.detachFromTarget` on the root connection.
+If a parent session attached a child, send the command on that parent with
+`await parent.target.detach_from_target(session_id=child_id)`.
 
 ## Timeouts
 
-Sessions inherit the client's `default_timeout_seconds`. See
+Sessions inherit the connection's `default_timeout_seconds`. See
 [Timeouts and errors](04-timeouts-and-errors.md#timeouts).
 
 ## Next

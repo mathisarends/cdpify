@@ -31,7 +31,7 @@ class Transport(Protocol):
     ) -> dict[str, Any]:
         """Send and await a command within the total budget in seconds.
 
-        None disables the transport deadline. CdpClient owns its deadline and
+        None disables the transport deadline. CdpConnection owns the deadline and
         passes None here, avoiding duplicate timers. Custom transports must
         allow that outer cancellation to propagate.
         Cancellation must release resources associated with the request.
@@ -41,8 +41,8 @@ class Transport(Protocol):
     def events(self) -> AsyncIterator[TransportEvent]:
         """Yield incoming events until the connection closes.
 
-        The stream has a single consumer: ``CdpClient`` reads it to route events
-        to listeners. Use ``CdpClient.listen()`` instead of iterating it directly.
+        ``CdpConnection`` consumes this stream and routes events to listeners.
+        Subscribe with ``listen()`` on the connection or a bound client.
         """
         ...
 
@@ -59,6 +59,6 @@ class CallbackTransport(Transport, Protocol):
 
         Await the handler for each event, in order, and once with None on
         stream closure. Handlers must not wait for commands on this transport:
-        they run inside its receive loop. CdpClient only enqueues listener data.
+        they run inside its receive loop. CdpConnection only enqueues listener data.
         """
         ...

@@ -3,6 +3,44 @@
 This page lists the changes you have to make in your code when upgrading. For
 everything else that changed, see the [changelog](../CHANGELOG.md).
 
+## 0.6.x ? Unreleased
+
+Choose the type by the lifetime your code manages. A `CdpConnection` owns
+one transport. A `CdpClient` uses one session on that connection.
+
+| In 0.6.x | In the new API |
+| --- | --- |
+| `async with CdpClient(url) as client:` | `async with CdpConnection(url) as connection:` |
+| `CdpClient(transport=transport)` | `CdpConnection(transport=transport)` |
+| `tab: CdpSession = await client.attach(target_id)` | `tab: CdpClient = await connection.attach(target_id)` |
+| `client.bind_session(sid)` | `connection.for_session(sid)` |
+| `client.execute(method, params, session_id=sid)` | `connection.for_session(sid).execute(method, params)` |
+| `client.listen_all(Event)` | `connection.listen_all(Event)` |
+| `await client.target.detach_from_target(session_id=tab.session_id)` | `await tab.detach()` |
+
+Both types expose the generated domains, `execute()`, `listen()` and
+`listen_raw()`. Helpers that work on either can take a union:
+
+```python
+from cdpify import CdpClient, CdpConnection
+
+
+async def title(page: CdpConnection | CdpClient) -> str:
+    result = await page.runtime.evaluate(expression="document.title")
+    return str(result.result.value)
+```
+
+Keep the existing `timeout_seconds`, `default_timeout_seconds`,
+`open_timeout_seconds` and `close_timeout_seconds` keywords. Direct page
+WebSocket URLs still work with `CdpConnection`. For multiple tabs, see
+[Multiple targets](03-sessions.md).
+
+If you subclass `DomainAccessors`, call `super().__init__(executor)` and
+access the cached domains through their read-only properties. The
+`CommandExecutor` protocol now requires only `execute(*, method, params)`.
+The public `execute()` methods still accept positional `method` and `params`
+and the keyword `timeout_seconds`. Custom transports still take `session_id`.
+
 ## 0.5.x → 0.6.0
 
 | Area | What to change |

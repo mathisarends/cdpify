@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from cdpify.client import CdpClient
+from cdpify.client import CdpConnection
 from cdpify.transport import TransportEvent
 
 
@@ -60,16 +60,16 @@ class _EventModel:
 
 def test_requires_url_or_transport() -> None:
     with pytest.raises(TypeError, match="requires either url or transport"):
-        CdpClient()
+        CdpConnection()
 
 
 def test_rejects_url_and_transport_together() -> None:
     with pytest.raises(TypeError, match="either url or transport"):
-        CdpClient("ws://example", transport=_FakeTransport())
+        CdpConnection("ws://example", transport=_FakeTransport())
 
 
 def test_domain_clients_are_cached() -> None:
-    client = CdpClient(transport=_FakeTransport())
+    client = CdpConnection(transport=_FakeTransport())
     properties = [
         "accessibility",
         "animation",
@@ -124,16 +124,17 @@ def test_domain_clients_are_cached() -> None:
 async def test_execute_delegates_to_transport() -> None:
     transport = _FakeTransport()
     transport.result = {"value": 42}
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
 
     with pytest.raises(TypeError):
         await client.execute("Page.enable", {}, None)  # type: ignore[call-arg]
     assert transport.executions == []
 
-    result = await client.execute(
+    with pytest.raises(TypeError):
+        await client.execute("Page.enable", session_id="S1")  # type: ignore[call-arg]
+    result = await client.for_session("S1").execute(
         "Runtime.evaluate",
         {"expression": "6 * 7"},
-        session_id="S1",
         timeout_seconds=2.0,
     )
 
@@ -151,7 +152,7 @@ async def test_execute_delegates_to_transport() -> None:
 @pytest.mark.asyncio
 async def test_generated_domain_uses_transport_execute() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
 
     await client.tracing.end()
 
@@ -168,7 +169,7 @@ async def test_generated_domain_uses_transport_execute() -> None:
 @pytest.mark.asyncio
 async def test_connect_and_disconnect_manage_transport() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
 
     await client.connect()
     assert client.is_connected is True
@@ -180,7 +181,7 @@ async def test_connect_and_disconnect_manage_transport() -> None:
 @pytest.mark.asyncio
 async def test_listen_yields_only_typed_root_events() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
     stream = client.listen(_EventModel, timeout_seconds=1.0)
 
@@ -205,7 +206,7 @@ async def test_listen_yields_only_typed_root_events() -> None:
 @pytest.mark.asyncio
 async def test_listen_all_preserves_session_metadata_in_envelope() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
     stream = client.listen_all(_EventModel, timeout_seconds=1.0)
 
@@ -230,7 +231,7 @@ async def test_listen_all_preserves_session_metadata_in_envelope() -> None:
 @pytest.mark.asyncio
 async def test_listen_ends_when_transport_stream_ends() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
     stream = client.listen(_EventModel)
     next_event_task = asyncio.create_task(anext(stream, None))
@@ -249,7 +250,7 @@ async def test_listen_ends_when_transport_stream_ends() -> None:
 @pytest.mark.asyncio
 async def test_listen_ends_on_client_disconnect() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
     events = client.listen_raw()
 
@@ -267,7 +268,7 @@ async def test_listen_ends_on_client_disconnect() -> None:
 @pytest.mark.asyncio
 async def test_listen_after_disconnect_ends_immediately() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
     await client.disconnect()
 
@@ -279,7 +280,7 @@ async def test_listen_after_disconnect_ends_immediately() -> None:
 @pytest.mark.asyncio
 async def test_listen_receives_events_emitted_before_first_read() -> None:
     transport = _FakeTransport()
-    client = CdpClient(transport=transport)
+    client = CdpConnection(transport=transport)
     await client.connect()
 
     async with client.listen(_EventModel) as events:
@@ -294,9 +295,9 @@ async def test_listen_receives_events_emitted_before_first_read() -> None:
 @pytest.mark.asyncio
 async def test_raw_listeners_preserve_scope_method_and_wire_names() -> None:
     transport = _FakeTransport()
-    async with CdpClient(transport=transport) as client:
+    async with CdpConnection(transport=transport) as client:
         root = client.listen_raw("Future.event")
-        tab = client.bind_session("S1").listen_raw()
+        tab = client.for_session("S1").listen_raw()
         all_events = client.listen_all_raw()
         messages = [
             TransportEvent("Future.event", {"wireName": 1}),

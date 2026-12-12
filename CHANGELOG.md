@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+See the [migration guide](docs/migration.md#06x--unreleased) for examples.
+
+### Breaking changes
+
+- Open a WebSocket or custom transport with `CdpConnection(...)`. It owns
+  connection lifecycle, root commands, `attach()`, `for_session()`,
+  `listen_all()` and `listen_all_raw()`.
+- `CdpClient` now represents a single target session and replaces `CdpSession`.
+  Its read-only `session_id` is always a string. The `cdpify.session` module
+  and `cdpify.events.EventSource` have been removed.
+- Replace `bind_session(sid)` with `connection.for_session(sid)`. Raw commands
+  use the same route as generated commands. Replace
+  `client.execute(method, params, session_id=sid)` with
+  `connection.for_session(sid).execute(method, params)`. Transport signatures,
+  CDP parameters and `*_seconds` options are unchanged.
+- Generated domain properties are read-only and cached per instance.
+  `DomainAccessors` subclasses must pass their executor to `super().__init__`.
+  The `CommandExecutor` protocol describes the two keywords used by generated
+  methods, `method` and `params`.
+
+### Added
+
+- `await client.detach()` releases one session and ends its subscriptions.
+  The target, other sessions and the connection stay open.
+
 ## [0.6.1] - 2026-12-03
 
 ### Added

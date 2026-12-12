@@ -2,6 +2,7 @@ import subprocess
 import sys
 import types
 from pathlib import Path
+from typing import get_type_hints
 
 import pytest
 
@@ -33,13 +34,33 @@ def test_importing_cdpify_does_not_load_domain_modules() -> None:
 
 def test_domain_accessor_loads_only_its_domain_on_demand() -> None:
     output = _run_isolated(
-        "import sys; from cdpify import CdpClient; "
-        "client = CdpClient(transport=object()); client.page; "
+        "import sys; from cdpify import CdpConnection; "
+        "client = CdpConnection(transport=object()); client.page; "
         "print('cdpify.domains.page.domain' in sys.modules, "
         "'cdpify.domains.web_audio.domain' in sys.modules)"
     )
 
     assert output == "True False"
+
+
+def test_client_and_domain_annotations_are_resolvable_at_runtime() -> None:
+    from cdpify import CdpClient, CdpConnection
+    from cdpify.domains import DomainAccessors
+
+    connection = CdpConnection(transport=object())  # type: ignore[arg-type]
+    client = connection.for_session("S1")
+    assert get_type_hints(CdpConnection.attach)["return"] is CdpClient
+    assert get_type_hints(CdpClient.session_id.fget)["return"] is str
+    properties = {
+        name: prop
+        for name, prop in vars(DomainAccessors).items()
+        if isinstance(prop, property)
+    }
+    assert "page" in properties
+    for name, prop in properties.items():
+        expected = get_type_hints(prop.fget)["return"]
+        assert type(getattr(connection, name)) is expected
+        assert type(getattr(client, name)) is expected
 
 
 def test_lazy_names_resolve_through_public_package_paths() -> None:

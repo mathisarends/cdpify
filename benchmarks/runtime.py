@@ -10,7 +10,7 @@ import statistics
 import time
 import timeit
 
-from cdpify import CdpClient, decode_cdp, encode_cdp
+from cdpify import CdpConnection, decode_cdp, encode_cdp
 from cdpify.domains.runtime import EvaluateParams, EvaluateResult
 from cdpify.domains.runtime.domain import Runtime
 from cdpify.events import EventRouter
@@ -66,19 +66,27 @@ async def _main(args):
         for subscription in subscriptions:
             await subscription.aclose()
     if args.page_url:
-        async with CdpClient(args.page_url, compression=args.compression) as client:
+        async with CdpConnection(
+            args.page_url, compression=args.compression
+        ) as connection:
             for _ in range(20):
-                await client.runtime.evaluate(expression="1 + 1", return_by_value=True)
-            measurements["chrome_small_rtt"] = await _round_trips(client, "1 + 1", 200)
+                await connection.runtime.evaluate(
+                    expression="1 + 1", return_by_value=True
+                )
+            measurements["chrome_small_rtt"] = await _round_trips(
+                connection, "1 + 1", 200
+            )
             # A seeded Base64 payload approximates already-compressed CDP data
             # better than a repeated character. This measures 1 MiB both ways.
             payload = base64.b64encode(random.Random(42).randbytes(786432)).decode(
                 "ascii"
             )
             measurements["chrome_1mib_rtt"] = await _round_trips(
-                client, json.dumps(payload), 30
+                connection, json.dumps(payload), 30
             )
-            output["metadata"]["browser"] = (await client.browser.get_version()).product
+            output["metadata"]["browser"] = (
+                await connection.browser.get_version()
+            ).product
             output["metadata"]["compression"] = args.compression
     print(json.dumps(output, indent=2))
 
@@ -100,11 +108,11 @@ async def _async_benchmark(fn, iterations, samples):
     return {"median_us": statistics.median(values)}
 
 
-async def _round_trips(client, expression, count):
+async def _round_trips(connection, expression, count):
     values = []
     for _ in range(count):
         start = time.perf_counter_ns()
-        await client.runtime.evaluate(expression=expression, return_by_value=True)
+        await connection.runtime.evaluate(expression=expression, return_by_value=True)
         values.append((time.perf_counter_ns() - start) / 1000)
     return {
         "p50_us": statistics.median(values),

@@ -106,8 +106,8 @@ def test_core_package_imports_without_optional_dependencies() -> None:
         [
             sys.executable,
             "-c",
-            f"import sys; {blocked_modules}; from cdpify import CdpClient; "
-            "print(CdpClient.__name__)",
+            f"import sys; {blocked_modules}; from cdpify import CdpConnection; "
+            "print(CdpConnection.__name__)",
         ],
         cwd=_PROJECT_ROOT,
         timeout=30,
@@ -116,7 +116,7 @@ def test_core_package_imports_without_optional_dependencies() -> None:
         text=True,
     )
 
-    assert imported.stdout.strip() == "CdpClient"
+    assert imported.stdout.strip() == "CdpConnection"
 
 
 def test_default_transport_has_actionable_optional_dependency_error() -> None:
@@ -125,7 +125,7 @@ def test_default_transport_has_actionable_optional_dependency_error() -> None:
             sys.executable,
             "-c",
             "import sys; sys.modules['websockets'] = None; "
-            "from cdpify import CdpClient; CdpClient('ws://example')",
+            "from cdpify import CdpConnection; CdpConnection('ws://example')",
         ],
         cwd=_PROJECT_ROOT,
         timeout=30,

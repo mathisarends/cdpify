@@ -20,8 +20,8 @@ class EventSubscription[T]:
             await client.page.navigate(url="https://example.com")
             event = await events.next(timeout_seconds=10)
 
-    Iterating with ``async for`` drains buffered events and ends when the client
-    disconnects or Chrome detaches the subscribed session. Leaving the
+    Iterating with ``async for`` drains buffered events and ends when the
+    connection closes or the subscribed session detaches. Leaving the
     ``async with`` block or calling :meth:`aclose` unsubscribes immediately.
 
     Listeners for the same incoming event and event type share one decoded

@@ -3,7 +3,7 @@ import logging
 
 from _chrome import get_ws_url
 
-from cdpify import CdpClient
+from cdpify import CdpConnection
 from cdpify.domains.network import (
     LoadingFailedEvent,
     LoadingFinishedEvent,
@@ -20,17 +20,17 @@ async def _main() -> None:
     ws_url = get_ws_url()
     print(f"Connecting to: {ws_url}\n")
 
-    async with CdpClient(ws_url) as client:
-        await client.network.enable()
+    async with CdpConnection(ws_url) as connection:
+        await connection.network.enable()
 
         print("🌐 Network monitoring started...")
         print("Press Ctrl+C to stop\n")
 
         tasks = [
-            asyncio.create_task(_monitor_requests(client)),
-            asyncio.create_task(_monitor_responses(client)),
-            asyncio.create_task(_monitor_loading_finished(client)),
-            asyncio.create_task(_monitor_loading_failed(client)),
+            asyncio.create_task(_monitor_requests(connection)),
+            asyncio.create_task(_monitor_responses(connection)),
+            asyncio.create_task(_monitor_loading_finished(connection)),
+            asyncio.create_task(_monitor_loading_failed(connection)),
         ]
 
         try:
@@ -46,29 +46,29 @@ async def _main() -> None:
             print("✅ Network monitoring stopped")
 
 
-async def _monitor_requests(client: CdpClient) -> None:
-    async for event in client.listen(RequestWillBeSentEvent):
+async def _monitor_requests(connection: CdpConnection) -> None:
+    async for event in connection.listen(RequestWillBeSentEvent):
         url = event.request.url
         method = event.request.method
         print(f"📤 Request: {method} {url}")
 
 
-async def _monitor_responses(client: CdpClient) -> None:
-    async for event in client.listen(ResponseReceivedEvent):
+async def _monitor_responses(connection: CdpConnection) -> None:
+    async for event in connection.listen(ResponseReceivedEvent):
         url = event.response.url
         status = event.response.status
         mime_type = event.response.mime_type
         print(f"📥 Response: {status} {url} ({mime_type})")
 
 
-async def _monitor_loading_finished(client: CdpClient) -> None:
-    async for event in client.listen(LoadingFinishedEvent):
+async def _monitor_loading_finished(connection: CdpConnection) -> None:
+    async for event in connection.listen(LoadingFinishedEvent):
         request_id = event.request_id
         print(f"✓ Loading finished: {request_id}")
 
 
-async def _monitor_loading_failed(client: CdpClient) -> None:
-    async for event in client.listen(LoadingFailedEvent):
+async def _monitor_loading_failed(connection: CdpConnection) -> None:
+    async for event in connection.listen(LoadingFailedEvent):
         request_id = event.request_id
         error_text = event.error_text
         print(f"✗ Loading failed: {request_id} - {error_text}")
