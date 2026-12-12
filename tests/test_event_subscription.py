@@ -3,7 +3,7 @@ import gc
 import weakref
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 from unittest.mock import Mock, create_autospec
 
 import pytest
@@ -20,8 +20,24 @@ class _Event:
     value: int
 
 
+@dataclass
+class _OtherEvent:
+    __cdp_event__: ClassVar[str] = "Test.other"
+
+    value: int
+
+
+class _Routed(NamedTuple):
+    value: object
+    session_id: str | None
+
+
 def _event(value: int, session_id: str | None = None) -> TransportEvent:
     return TransportEvent("Test.event", {"value": value}, session_id=session_id)
+
+
+def _other_event(value: int, session_id: str | None = None) -> TransportEvent:
+    return TransportEvent("Test.other", {"value": value}, session_id=session_id)
 
 
 @pytest.mark.asyncio
@@ -157,7 +173,7 @@ async def test_unreferenced_subscription_unsubscribes() -> None:
 @pytest.mark.asyncio
 async def test_listen_all_wraps_events_with_session_id() -> None:
     router = EventRouter()
-    events = router.listen_all(_Event)
+    events = router.listen_all(_Event, wrap=_Routed)
 
     await router.dispatch(_event(1, session_id="S1"))
     received = await events.next(timeout_seconds=1.0)
@@ -174,7 +190,7 @@ async def test_detaching_session_ends_only_its_subscriptions_after_drain() -> No
     parent = router.listen_raw("Target.detachedFromTarget", session_id="parent")
     parent_events = router.listen(_Event, session_id="parent")
     root = router.listen(_Event, session_id=None)
-    all_events = router.listen_all(_Event)
+    all_events = router.listen_all(_Event, wrap=_Routed)
     await router.dispatch(_event(1, session_id="child"))
     reader = asyncio.create_task(anext(waiting, None))
     await asyncio.sleep(0)
@@ -225,7 +241,7 @@ async def test_bounded_listeners_drop_oldest_independently_and_drain_on_close() 
     router = EventRouter(max_queue_size=2, overflow="drop_oldest")
     bounded = router.listen(_Event, session_id=None)
     unlimited = router.listen(_Event, session_id=None, max_queue_size=0)
-    global_events = router.listen_all(_Event, max_queue_size=1)
+    global_events = router.listen_all(_Event, wrap=_Routed, max_queue_size=1)
 
     for value in range(5):
         await router.dispatch(_event(value))
@@ -303,7 +319,7 @@ async def test_matching_listeners_decode_once_and_share_model(
     router = EventRouter()
     first = router.listen(_Event, session_id=session_id)
     second = router.listen(_Event, session_id=session_id)
-    all_events = router.listen_all(_Event)
+    all_events = router.listen_all(_Event, wrap=_Routed)
     await router.dispatch(_event(1, session_id=session_id))
     construct.assert_not_called()
 
@@ -388,3 +404,69 @@ def test_rejects_invalid_queue_limits(max_queue_size: int) -> None:
         EventRouter(max_queue_size=max_queue_size)
     with pytest.raises((ValueError, TypeError), match="max_queue_size"):
         EventRouter().listen(_Event, session_id=None, max_queue_size=max_queue_size)
+
+
+@pytest.mark.asyncio
+async def test_several_event_types_share_one_stream_in_wire_order() -> None:
+    router = EventRouter()
+    events = router.listen(_Event, _OtherEvent, session_id=None)
+
+    await router.dispatch(_other_event(1))
+    await router.dispatch(_event(2))
+    await router.dispatch(_other_event(3))
+    router.close()
+
+    assert [event async for event in events] == [
+        _OtherEvent(value=1),
+        _Event(value=2),
+        _OtherEvent(value=3),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_several_event_types_keep_their_session_in_every_scope() -> None:
+    router = EventRouter()
+    events = router.listen_all(_Event, _OtherEvent, wrap=_Routed)
+
+    await router.dispatch(_other_event(1, session_id="S1"))
+    await router.dispatch(_event(2))
+    router.close()
+
+    assert [received async for received in events] == [
+        _Routed(_OtherEvent(value=1), "S1"),
+        _Routed(_Event(value=2), None),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_closing_a_shared_stream_unsubscribes_every_event_type() -> None:
+    router = EventRouter()
+    events = router.listen(_Event, _OtherEvent, session_id=None)
+
+    await events.aclose()
+
+    assert await router.dispatch(_event(1)) is False
+    assert await router.dispatch(_other_event(2)) is False
+
+
+def test_listen_requires_at_least_one_event_type() -> None:
+    with pytest.raises(TypeError, match="at least one event type"):
+        EventRouter().listen(session_id=None)
+
+
+def test_event_name_cannot_rename_several_event_types() -> None:
+    with pytest.raises(TypeError, match="renames a single event type"):
+        EventRouter().listen(
+            _Event, _OtherEvent, session_id=None, event_name="Custom.event"
+        )
+
+
+def test_one_event_name_cannot_decode_to_two_classes() -> None:
+    @dataclass
+    class Duplicate:
+        __cdp_event__: ClassVar[str] = "Test.event"
+
+        value: int
+
+    with pytest.raises(TypeError, match="Test.event is listed with more than one"):
+        EventRouter().listen(_Event, Duplicate, session_id=None)

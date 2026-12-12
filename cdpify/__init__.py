@@ -1,4 +1,4 @@
-from .client import CdpClient, CdpConnection
+from .client import CdpClient, CdpConnection, ReceivedEvent
 from .codec import decode_cdp, encode_cdp
 from .error import (
     CDPCommandError,
@@ -17,7 +17,7 @@ from .error import (
     exception_getattr as _exception_getattr,
 )
 from .event_queue import OverflowPolicy
-from .events import EventSubscription, ReceivedEvent
+from .events import EventSubscription
 from .executor import CommandExecutor
 from .transport import Transport, TransportEvent
 from .unset import UNSET, UnsetType

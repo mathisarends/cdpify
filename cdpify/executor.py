@@ -1,8 +1,9 @@
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from typing import Any, Protocol
 
 from .error import CDPTimeoutError
+from .events import SessionState
 from .transport import Transport
 from .unset import UNSET, UnsetType
 
@@ -26,14 +27,13 @@ class BoundCommandExecutor:
     def __init__(
         self,
         transport: Transport,
-        session_id: str | None = None,
+        session: SessionState | None = None,
         *,
         default_timeout_seconds: float | None = 30.0,
-        check_session: Callable[[str], None] | None = None,
     ) -> None:
         self._transport = transport
-        self._session_id = session_id
-        self._check_session = check_session
+        self._session = session
+        self._session_id = None if session is None else session.session_id
         self._default_timeout_seconds = default_timeout_seconds
 
     @property
@@ -46,14 +46,15 @@ class BoundCommandExecutor:
         params: dict[str, Any] | None = None,
         timeout_seconds: float | None | UnsetType = UNSET,
     ) -> dict[str, Any]:
-        if self._check_session is not None and self._session_id is not None:
-            self._check_session(self._session_id)
+        session = self._session
+        if session is not None:
+            session.ensure_open()
         request_timeout_seconds = (
             self._default_timeout_seconds
             if timeout_seconds is UNSET
             else timeout_seconds
         )
-        return await with_command_timeout(
+        command = with_command_timeout(
             method,
             request_timeout_seconds,
             self._transport.execute(
@@ -65,6 +66,9 @@ class BoundCommandExecutor:
                 timeout_seconds=None,
             ),
         )
+        if session is None:
+            return await command
+        return await session.run(command)
 
 
 async def with_command_timeout[T](

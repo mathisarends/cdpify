@@ -11,8 +11,9 @@ import pytest
 import pytest_asyncio
 
 from cdpify import CdpClient, CdpConnection, CDPTimeoutError
-from cdpify.domains.page import LoadEventFiredEvent
+from cdpify.domains.page import FrameNavigatedEvent, LoadEventFiredEvent
 from cdpify.domains.runtime import CallArgument
+from cdpify.domains.target import AttachedToTargetEvent
 from cdpify.error import CDPSessionClosedError, CDPStreamClosedError
 from cdpify.transports import websocket as websocket_module
 
@@ -81,6 +82,18 @@ async def connection(browser_url):
 async def page(connection: CdpConnection) -> CdpClient:
     target = await connection.target.create_target(url="about:blank")
     return await connection.attach(target.target_id)
+
+
+async def worker_of(connection: CdpConnection, tab: CdpClient) -> CdpClient:
+    async with tab.listen(AttachedToTargetEvent) as attached:
+        await tab.target.set_auto_attach(
+            auto_attach=True, wait_for_debugger_on_start=False, flatten=True
+        )
+        await tab.runtime.evaluate(
+            expression="new Worker(URL.createObjectURL(new Blob([''])))"
+        )
+        event = await attached.next(timeout_seconds=5)
+    return connection.for_session(event.session_id)
 
 
 @pytest.mark.asyncio
@@ -199,3 +212,74 @@ async def test_detach_releases_only_one_attachment(connection: CdpConnection) ->
         await first.page.enable()
     result = await second.runtime.evaluate(expression="2 + 2")
     assert result.result.value == 4
+
+
+@pytest.mark.asyncio
+async def test_command_in_flight_fails_when_its_tab_closes(
+    connection: CdpConnection,
+) -> None:
+    tab = await page(connection)
+    assert tab.target_id is not None
+    pending = asyncio.create_task(
+        tab.runtime.evaluate(expression="new Promise(() => {})", await_promise=True)
+    )
+    await tab.runtime.evaluate(expression="1")
+
+    await connection.target.close_target(target_id=tab.target_id)
+
+    with pytest.raises(CDPSessionClosedError) as error:
+        await asyncio.wait_for(pending, timeout=5)
+    assert error.value.session_id == tab.session_id
+    await asyncio.wait_for(tab.wait_closed(), timeout=5)
+    assert tab.is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_auto_attached_worker_detaches_through_its_parent(
+    connection: CdpConnection,
+) -> None:
+    tab = await page(connection)
+    worker = await worker_of(connection, tab)
+    assert worker.parent is tab
+    assert worker.target_id not in (None, tab.target_id)
+    assert (await worker.runtime.evaluate(expression="1 + 1")).result.value == 2
+
+    await worker.detach()
+
+    assert worker.is_closed is True
+    assert (await tab.runtime.evaluate(expression="2 + 2")).result.value == 4
+
+
+@pytest.mark.asyncio
+async def test_worker_session_ends_when_its_parent_detaches(
+    connection: CdpConnection,
+) -> None:
+    tab = await page(connection)
+    worker = await worker_of(connection, tab)
+
+    await tab.detach()
+
+    assert worker.is_closed is True
+    with pytest.raises(CDPSessionClosedError):
+        await worker.runtime.evaluate(expression="1")
+
+
+@pytest.mark.asyncio
+async def test_event_types_share_a_stream_and_carry_their_client(
+    connection: CdpConnection,
+) -> None:
+    tab = await page(connection)
+    await tab.page.enable()
+    async with (
+        tab.listen(LoadEventFiredEvent, FrameNavigatedEvent) as ordered,
+        connection.listen_all(LoadEventFiredEvent) as everywhere,
+    ):
+        await tab.page.navigate(url="data:text/html,<title>cdpify</title>")
+        navigated = await ordered.next(timeout_seconds=5)
+        loaded = await ordered.next(timeout_seconds=5)
+        received = await everywhere.next(timeout_seconds=5)
+
+    assert isinstance(navigated, FrameNavigatedEvent)
+    assert isinstance(loaded, LoadEventFiredEvent)
+    assert received.client is tab
+    assert received.session_id == tab.session_id

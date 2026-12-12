@@ -32,6 +32,35 @@ Further members:
 - `sub.dropped_events` counts events discarded by the
   [overflow policy](#limiting-buffered-events).
 
+## Several event types in one stream
+
+Pass several event classes to receive them through one subscription, in the
+order Chrome sent them. Tell them apart with `match`:
+
+```python
+from cdpify.domains.page import FrameNavigatedEvent, LoadEventFiredEvent
+
+await connection.page.enable()
+async with connection.listen(FrameNavigatedEvent, LoadEventFiredEvent) as events:
+    await connection.page.navigate(url="https://example.com")
+    async for event in events:
+        match event:
+            case FrameNavigatedEvent(frame=frame):
+                print("navigated to", frame.url)
+            case LoadEventFiredEvent():
+                break
+```
+
+Separate subscriptions each keep their own buffer, so the order between them
+is lost as soon as one reader falls behind. Use one stream when a handler
+depends on what another event type reported first.
+
+The subscription is typed as the union of the classes, here
+`EventSubscription[FrameNavigatedEvent | LoadEventFiredEvent]`. Pyright
+infers this. Mypy infers `object` for several classes, so annotate the
+variable with the union if you use it. `event_name=` renames a single class
+and cannot be combined with several.
+
 ## Subscribe first, then trigger
 
 A subscription is registered **as soon as `listen()` returns**, and events are
@@ -104,12 +133,26 @@ async for received in connection.listen_all(RequestWillBeSentEvent):
     print(received.session_id, received.value.request.url)
 ```
 
-`received.session_id` is `None` for root events.
+`received.session_id` is `None` for root events. `received.client` sends
+commands on the route the event arrived on: the session's `CdpClient`, or the
+connection itself for a root event. That is the client to answer with:
+
+```python
+from cdpify.domains.fetch import RequestPausedEvent
+
+async for received in connection.listen_all(RequestPausedEvent):
+    tab = received.client
+    await tab.fetch.continue_request(request_id=received.value.request_id)
+```
+
+An open session always has the same client, so `received.client` is the
+object `attach()` or `for_session()` returned for that session. Use
+`received.client.target_id` to find out which tab a session event belongs to.
 
 ## Running several listeners
 
-Each subscription is independent. To process several event types at once, run
-one task per stream:
+Each subscription is independent. To process several event types
+concurrently, run one task per stream:
 
 ```python
 from cdpify.domains.network import LoadingFailedEvent, ResponseReceivedEvent

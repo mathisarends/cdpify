@@ -73,7 +73,7 @@ All library errors derive from `CDPError` and are importable from `cdpify` or
 | --- | --- |
 | `CDPError` | Base class of everything below |
 | `CDPConnectionError` | The connection can't be used: not connected, already connected, or closed |
-| `CDPSessionClosedError` | A target session detached or its connection ended. Subclass of `CDPConnectionError`. |
+| `CDPSessionClosedError` | A target session detached or its connection ended. Also raised by a command that was waiting for its reply at that moment. Subclass of `CDPConnectionError`. |
 | `CDPCommandError` | Chrome rejected a command. Has `method`, `code`, `message` and `data`. |
 | `CDPTimeoutError` | A command exceeded its deadline. Also a `TimeoutError`. |
 | `CDPStreamClosedError` | `next()` was called on an event stream that has ended |

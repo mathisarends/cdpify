@@ -3,6 +3,21 @@
 This page lists the changes you have to make in your code when upgrading. For
 everything else that changed, see the [changelog](../CHANGELOG.md).
 
+## 0.7.0 → unreleased
+
+| Area | What to change |
+| --- | --- |
+| `ReceivedEvent` | Import it from `cdpify`; `cdpify.events` no longer exports it. It has a third field, `client`. Code that builds one, such as a test fake, must pass the client or connection the event arrived on. |
+| `listen()`, `listen_all()` | Pass event classes positionally. The `event_type=` keyword is gone because both methods accept several classes. |
+| Commands on a closing tab | A command that is waiting for its reply when its session ends now raises `CDPSessionClosedError` at once. It used to raise `CDPTimeoutError` after the command deadline. Catch `CDPSessionClosedError`, or its base `CDPConnectionError`, where you handled the timeout. |
+| `for_session()` | An open session has one client, and `for_session()` returns it on every call. Code that relied on getting separate objects for one session ID must not. |
+| Nested sessions | A session that was attached through another one is closed locally as soon as that parent session ends. Replace `parent.target.detach_from_target(session_id=child.session_id)` with `await child.detach()`. |
+
+Session lookups you keep by hand can go. `received.client` replaces
+`connection.for_session(received.session_id)` together with its special case
+for root events, and `client.target_id` replaces a map from session ID to
+target ID.
+
 ## 0.6.x → 0.7.0
 
 Choose the type by the lifetime your code manages. A `CdpConnection` owns

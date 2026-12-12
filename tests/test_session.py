@@ -11,6 +11,7 @@ from cdpify import (
     CdpConnection,
     CDPSessionClosedError,
     CDPStreamClosedError,
+    ReceivedEvent,
 )
 from cdpify.transport import TransportEvent
 
@@ -45,6 +46,43 @@ class _Transport:
 
     def emit(self, event: TransportEvent) -> None:
         self._events.put_nowait(event)
+
+    def attach(
+        self, session_id: str, target_id: str, *, parent: str | None = None
+    ) -> None:
+        self.emit(
+            TransportEvent(
+                "Target.attachedToTarget",
+                {
+                    "sessionId": session_id,
+                    "targetInfo": {"targetId": target_id, "type": "page"},
+                    "waitingForDebugger": False,
+                },
+                session_id=parent,
+            )
+        )
+
+    def detach(self, session_id: str, *, parent: str | None = None) -> None:
+        self.emit(
+            TransportEvent(
+                "Target.detachedFromTarget", {"sessionId": session_id}, parent
+            )
+        )
+
+    def leave_unanswered(self, method: str) -> None:
+        async def execute(**kwargs: object) -> dict[str, object]:
+            if kwargs["method"] == method:
+                await asyncio.Event().wait()
+            return {}
+
+        self.execute.side_effect = execute
+
+
+async def _delivered(connection: CdpConnection) -> None:
+    """Wait until the connection has routed every event emitted so far."""
+    async with connection.listen_raw("Test.delivered") as marker:
+        connection.transport.emit(TransportEvent("Test.delivered", {}))
+        await marker.next(timeout_seconds=1)
 
 
 @pytest.mark.asyncio
@@ -322,3 +360,209 @@ async def test_unsuccessful_detach_leaves_session_usable() -> None:
             await client.detach()
         await client.page.enable()
         assert transport.execute.await_args.kwargs["session_id"] == "A"
+
+
+@pytest.mark.asyncio
+async def test_open_session_always_has_the_same_client() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("A")
+
+        assert connection.for_session("A") is client
+        assert connection.for_session("B") is not client
+
+        transport.detach("A")
+        await asyncio.wait_for(client.wait_closed(), timeout=1)
+
+        assert connection.for_session("A") is not client
+        assert connection.for_session("A").is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_attach_returns_the_client_that_knows_its_target() -> None:
+    transport = _Transport()
+    transport.execute.return_value = {"sessionId": "A"}
+    async with CdpConnection(transport=transport) as connection:
+        client = await connection.attach("target-1")
+
+        assert client.target_id == "target-1"
+        assert client.parent is connection
+        assert connection.for_session("A") is client
+        assert connection.for_session("unseen").target_id is None
+
+
+@pytest.mark.asyncio
+async def test_auto_attached_session_knows_its_target_and_parent() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        transport.attach("tab", "target-tab")
+        transport.attach("worker", "target-worker", parent="tab")
+        await _delivered(connection)
+
+        tab = connection.for_session("tab")
+        worker = connection.for_session("worker")
+
+        assert tab.target_id == "target-tab"
+        assert tab.parent is connection
+        assert worker.target_id == "target-worker"
+        assert worker.parent is tab
+
+
+@pytest.mark.asyncio
+async def test_nested_session_detaches_through_its_parent() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        transport.attach("tab", "target-tab")
+        transport.attach("worker", "target-worker", parent="tab")
+        await _delivered(connection)
+        tab = connection.for_session("tab")
+        worker = connection.for_session("worker")
+
+        await worker.detach()
+
+        transport.execute.assert_awaited_once_with(
+            method="Target.detachFromTarget",
+            params={"sessionId": "worker"},
+            session_id="tab",
+            timeout_seconds=None,
+        )
+        assert worker.is_closed is True
+        assert tab.is_closed is False
+
+
+@pytest.mark.asyncio
+async def test_sessions_attached_through_a_closed_session_end_with_it() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        transport.attach("tab", "target-tab")
+        transport.attach("frame", "target-frame", parent="tab")
+        transport.attach("worker", "target-worker", parent="frame")
+        transport.attach("other", "target-other")
+        await _delivered(connection)
+        frame = connection.for_session("frame")
+        worker = connection.for_session("worker")
+        other = connection.for_session("other")
+        async with worker.listen_raw() as events:
+            transport.detach("tab")
+            await asyncio.wait_for(worker.wait_closed(), timeout=1)
+
+            with pytest.raises(CDPStreamClosedError):
+                await events.next(timeout_seconds=1)
+        assert frame.is_closed is True
+        with pytest.raises(CDPSessionClosedError, match="'worker' is closed"):
+            await worker.page.enable()
+        assert other.is_closed is False
+
+
+@pytest.mark.asyncio
+async def test_wait_closed_returns_when_the_connection_ends() -> None:
+    transport = _Transport()
+    connection = CdpConnection(transport=transport)
+    await connection.connect()
+    client = connection.for_session("A")
+    waiter = asyncio.create_task(client.wait_closed())
+    await asyncio.sleep(0)
+    assert client.is_closed is False
+    assert not waiter.done()
+
+    await connection.disconnect()
+
+    await asyncio.wait_for(waiter, timeout=1)
+    assert client.is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_command_in_flight_fails_as_soon_as_chrome_detaches() -> None:
+    transport = _Transport()
+    transport.leave_unanswered("Runtime.evaluate")
+    async with CdpConnection(
+        transport=transport, default_timeout_seconds=30
+    ) as connection:
+        client = connection.for_session("A")
+        other = connection.for_session("B")
+        pending = asyncio.create_task(client.runtime.evaluate(expression="1"))
+        unaffected = asyncio.create_task(other.runtime.evaluate(expression="1"))
+        await asyncio.sleep(0)
+
+        transport.detach("A")
+
+        with pytest.raises(CDPSessionClosedError) as error:
+            await asyncio.wait_for(pending, timeout=1)
+        assert error.value.session_id == "A"
+        assert not unaffected.done()
+        unaffected.cancel()
+
+
+@pytest.mark.asyncio
+async def test_command_in_flight_fails_when_another_task_detaches() -> None:
+    transport = _Transport()
+    transport.leave_unanswered("Runtime.evaluate")
+    async with CdpConnection(
+        transport=transport, default_timeout_seconds=30
+    ) as connection:
+        client = connection.for_session("A")
+        pending = asyncio.create_task(client.runtime.evaluate(expression="1"))
+        await asyncio.sleep(0)
+
+        await client.detach()
+
+        with pytest.raises(CDPSessionClosedError, match="'A' is closed"):
+            await asyncio.wait_for(pending, timeout=1)
+
+
+@pytest.mark.asyncio
+async def test_events_from_every_scope_carry_the_client_of_their_route() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        tab = connection.for_session("A")
+        async with connection.listen_all(_Event) as events:
+            transport.emit(TransportEvent("Test.event", {"value": 1}, session_id="A"))
+            transport.emit(TransportEvent("Test.event", {"value": 2}))
+
+            from_tab = await events.next(timeout_seconds=1)
+            from_root = await events.next(timeout_seconds=1)
+
+        assert from_tab == ReceivedEvent(_Event(value=1), "A", tab)
+        assert from_tab.client is tab
+        assert from_root.client is connection
+        assert from_root.session_id is None
+
+
+@pytest.mark.asyncio
+async def test_buffered_event_read_after_reconnect_carries_a_closed_client() -> None:
+    transport = _Transport()
+    connection = CdpConnection(transport=transport)
+    async with connection:
+        events = connection.listen_all(_Event)
+        transport.emit(TransportEvent("Test.event", {"value": 1}, session_id="A"))
+        await _delivered(connection)
+    async with connection:
+        received = await events.next(timeout_seconds=1)
+
+        assert isinstance(received.client, CdpClient)
+        assert received.client.is_closed is True
+        assert connection.for_session("A").is_closed is False
+        with pytest.raises(CDPSessionClosedError, match="'A' is closed"):
+            await received.client.execute("Page.enable")
+
+
+@pytest.mark.asyncio
+async def test_several_event_types_arrive_in_wire_order_on_one_session() -> None:
+    @dataclass(kw_only=True, slots=True)
+    class Other:
+        __cdp_event__: ClassVar[str] = "Test.other"
+
+        value: int = field(metadata={"cdp_name": "value"})
+
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        tab = connection.for_session("A")
+        async with tab.listen(_Event, Other) as events:
+            transport.emit(TransportEvent("Test.other", {"value": 1}, session_id="A"))
+            transport.emit(TransportEvent("Test.event", {"value": 2}, session_id="B"))
+            transport.emit(TransportEvent("Test.event", {"value": 3}, session_id="A"))
+
+            first = await events.next(timeout_seconds=1)
+            second = await events.next(timeout_seconds=1)
+
+        assert (first, second) == (Other(value=1), _Event(value=3))

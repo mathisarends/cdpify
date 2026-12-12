@@ -2,6 +2,42 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+Upgrading from 0.7.0? See the
+[migration guide](docs/migration.md#070--unreleased).
+
+### Breaking changes
+
+- `ReceivedEvent` has a required `client` field and is exported from
+  `cdpify` only. `cdpify.events` no longer exports it.
+- `listen()` and `listen_all()` take their event classes positionally. The
+  `event_type=` keyword has been removed.
+- A command that is waiting for its reply when its session detaches or its
+  target closes raises `CDPSessionClosedError` immediately. It used to raise
+  `CDPTimeoutError` after the command deadline, 30 seconds by default.
+- `connection.for_session(session_id)` returns the same `CdpClient` for as
+  long as the session is open, which is also the client `attach()` returned.
+- Sessions attached through another session are closed locally when that
+  parent session ends. Chrome ends them without a notification.
+
+### Added
+
+- `listen(A, B, ...)` and `listen_all(A, B, ...)` deliver several event types
+  through one subscription in the order Chrome sent them, typed as their
+  union.
+- `ReceivedEvent.client` is the client of the session an event arrived on, or
+  the connection for a root event.
+- `CdpClient.target_id` and `CdpClient.parent`, recorded from
+  `Target.attachedToTarget` for explicit and automatic attachments.
+- `CdpClient.is_closed` and `await CdpClient.wait_closed()`.
+
+### Fixed
+
+- `await client.detach()` works for nested sessions, such as auto-attached
+  workers and out-of-process frames. It used to send the command on the root
+  connection, where Chrome rejects it with `No session with given id`.
+
 ## [0.7.0] - 2026-12-12
 
 Upgrading from 0.6.x? See the [migration guide](docs/migration.md#06x--070)
