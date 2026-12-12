@@ -2,9 +2,10 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-12
 
-See the [migration guide](docs/migration.md#06x--unreleased) for examples.
+Upgrading from 0.6.x? See the [migration guide](docs/migration.md#06x--070)
+for examples.
 
 ### Breaking changes
 
@@ -17,24 +18,31 @@ See the [migration guide](docs/migration.md#06x--unreleased) for examples.
 - Replace `bind_session(sid)` with `connection.for_session(sid)`. Raw commands
   use the same route as generated commands. Replace
   `client.execute(method, params, session_id=sid)` with
-  `connection.for_session(sid).execute(method, params)`. Transport signatures,
-  CDP parameters and `*_seconds` options are unchanged.
+  `connection.for_session(sid).execute(method, params)`. Transport signatures
+  and `*_seconds` options are unchanged.
 - Generated domain properties are read-only and cached per instance.
   `DomainAccessors` subclasses must pass their executor to `super().__init__`.
   The `CommandExecutor` protocol describes the two keywords used by generated
   methods, `method` and `params`.
+- The bundled CDP update removes the experimental
+  `Emulation.setVirtualKeyboardGeometryOverride` command and the
+  `DeviceBoundSessionFetchResult.INVALID_PRE_PROVISIONED_KEY_INITIATOR_MISSING`
+  enum member.
 
 ### Added
 
 - `await client.detach()` releases one session and ends its subscriptions.
   The target, other sessions and the connection stay open.
+- Update the generated client to protocol revision r1770789, including
+  `page.handle_file_chooser()`, `target.load_target()`, `tracing.clone()`
+  and `tracing.flush()`.
+- Officially support Python 3.15 and run the test suite on it with both JSON
+  backends on Ubuntu, Windows and macOS.
 
 ## [0.6.1] - 2026-12-03
 
-### Added
-
-- Officially support Python 3.15 and run the test suite on it with both JSON
-  backends on Ubuntu, Windows and macOS.
+This version was tagged but never published to PyPI. Its Python 3.15 support
+ships in 0.7.0.
 
 ## [0.6.0] - 2026-11-21
 

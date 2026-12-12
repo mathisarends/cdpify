@@ -3,12 +3,12 @@
 This page lists the changes you have to make in your code when upgrading. For
 everything else that changed, see the [changelog](../CHANGELOG.md).
 
-## 0.6.x ? Unreleased
+## 0.6.x → 0.7.0
 
 Choose the type by the lifetime your code manages. A `CdpConnection` owns
 one transport. A `CdpClient` uses one session on that connection.
 
-| In 0.6.x | In the new API |
+| In 0.6.x | In 0.7.0 |
 | --- | --- |
 | `async with CdpClient(url) as client:` | `async with CdpConnection(url) as connection:` |
 | `CdpClient(transport=transport)` | `CdpConnection(transport=transport)` |
@@ -40,6 +40,18 @@ access the cached domains through their read-only properties. The
 `CommandExecutor` protocol now requires only `execute(*, method, params)`.
 The public `execute()` methods still accept positional `method` and `params`
 and the keyword `timeout_seconds`. Custom transports still take `session_id`.
+
+### Removed CDP APIs
+
+- Remove calls to `emulation.set_virtual_keyboard_geometry_override()` and
+  references to `EmulationCommand.SET_VIRTUAL_KEYBOARD_GEOMETRY_OVERRIDE` and
+  `SetVirtualKeyboardGeometryOverrideParams`. If you still target a browser
+  that supports the experimental command, you can send it directly with
+  `await tab.execute("Emulation.setVirtualKeyboardGeometryOverride", params)`.
+  Use the CDP spelling `keyboardRect` in the parameter dictionary.
+- Remove references to
+  `network.DeviceBoundSessionFetchResult.INVALID_PRE_PROVISIONED_KEY_INITIATOR_MISSING`.
+  The updated protocol no longer defines this result.
 
 ## 0.5.x → 0.6.0
 
