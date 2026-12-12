@@ -127,6 +127,7 @@ class PermissionsPolicyFeature(CDPStrEnum):
     COMPUTE_PRESSURE = "compute-pressure"
     CONTROLLED_FRAME = "controlled-frame"
     CROSS_ORIGIN_ISOLATED = "cross-origin-isolated"
+    CROSS_ORIGIN_STORAGE = "cross-origin-storage"
     DEFERRED_FETCH = "deferred-fetch"
     DEFERRED_FETCH_MINIMAL = "deferred-fetch-minimal"
     DEVICE_ATTRIBUTES = "device-attributes"

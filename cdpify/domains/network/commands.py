@@ -206,6 +206,10 @@ class EmulateNetworkConditionsByRuleParams:
     for the conditions empty. These global conditions are also applied for throttling of
     p2p connections.
     """
+    block_p2_p: bool | None = field(default=None, metadata={"cdp_name": "blockP2P"})
+    """
+    True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).
+    """
 
 
 @dataclass(kw_only=True, slots=True)

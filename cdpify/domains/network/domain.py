@@ -228,6 +228,7 @@ class Network:
         offline: bool | None = None,
         emulate_offline_service_worker: bool | None = None,
         matched_network_conditions: list[NetworkConditions],
+        block_p2_p: bool | None = None,
     ) -> EmulateNetworkConditionsByRuleResult:
         """
         Activates emulation of network conditions for individual requests using URL
@@ -246,6 +247,7 @@ class Network:
                 conditions can be configured by leaving the urlPattern for the
                 conditions empty. These global conditions are also applied for
                 throttling of p2p connections.
+            block_p2_p: True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).
         """
         _params: dict[str, Any] = {}
         if offline is not None:
@@ -253,6 +255,8 @@ class Network:
         if emulate_offline_service_worker is not None:
             _params["emulateOfflineServiceWorker"] = emulate_offline_service_worker
         _params["matchedNetworkConditions"] = _encode_value(matched_network_conditions)
+        if block_p2_p is not None:
+            _params["blockP2P"] = block_p2_p
 
         result = await self._executor.execute(
             method=NetworkCommand.EMULATE_NETWORK_CONDITIONS_BY_RULE,

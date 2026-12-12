@@ -1105,6 +1105,10 @@ class WebInstallIssueReason(CDPStrEnum):
     MANIFEST_MISSING_NAME_OR_SHORT_NAME = "ManifestMissingNameOrShortName"
     MANIFEST_MISSING_ID = "ManifestMissingId"
     NO_MANIFEST = "NoManifest"
+    MANIFEST_NETWORK_ERROR = "ManifestNetworkError"
+    MANIFEST_PARSING_ERROR = "ManifestParsingError"
+    MANIFEST_INVALID_CONTENT_TYPE = "ManifestInvalidContentType"
+    MANIFEST_REDIRECT_NOT_ALLOWED = "ManifestRedirectNotAllowed"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1161,6 +1165,125 @@ class LazyLoadImageIssueDetails:
     """
 
 
+@dataclass(kw_only=True, slots=True)
+class ViewportFitCoverMissingSafeAreaInsetTopIssueDetails:
+    """
+    Details for issues about a page that declares viewport-fit=cover, receives a
+    non-zero top safe-area inset (e.g. a device cutout or system status bar), but does
+    not consume env(safe-area-inset-top) anywhere in its CSS while having DOM content
+    likely to be occluded by that inset.
+    """
+
+    frame_id: page.FrameId = field(metadata={"cdp_name": "frameId"})
+    """
+    The frame that triggered the issue.
+    """
+
+
+class WebMCPToolRejectionReason(CDPStrEnum):
+    """
+    Represents the reason a set of WebMCP script tools was rejected.
+    """
+
+    UNSPECIFIED = "Unspecified"
+    SECURITY = "Security"
+    THROTTLING = "Throttling"
+    QUALITY = "Quality"
+    SCAN_PENDING = "ScanPending"
+
+
+@dataclass(kw_only=True, slots=True)
+class WebMCPToolRejectionIssueDetails:
+    """
+    Details for issues about WebMCP script tools that were rejected and not exposed to
+    an agent.
+    """
+
+    reason: WebMCPToolRejectionReason
+    """
+    Reason why the tool set was rejected.
+    """
+    tool_names: list[str] = field(metadata={"cdp_name": "toolNames"})
+    """
+    Names of the rejected tools.
+    """
+    frame_id: page.FrameId = field(metadata={"cdp_name": "frameId"})
+    """
+    The frame that declared the rejected tools.
+    """
+
+
+class BuiltInAIApi(CDPStrEnum):
+    """
+    Identifies which Built-in AI API reported a BuiltInAIIssue.
+    """
+
+    TRANSLATOR = "Translator"
+    LANGUAGE_DETECTOR = "LanguageDetector"
+    LANGUAGE_MODEL = "LanguageModel"
+    SUMMARIZER = "Summarizer"
+    WRITER = "Writer"
+    REWRITER = "Rewriter"
+    PROOFREADER = "Proofreader"
+
+
+class BuiltInAIIssueReason(CDPStrEnum):
+    """
+    Represents the reason a Built-in AI API operation failed.
+    """
+
+    UNSUPPORTED_LANGUAGE = "UnsupportedLanguage"
+    UNSUPPORTED_DEVICE = "UnsupportedDevice"
+    DISALLOWED_BY_POLICY = "DisallowedByPolicy"
+    INVALID_STORAGE_PARTITION = "InvalidStoragePartition"
+    OFFLINE = "Offline"
+    DATA_SAVER_ENABLED = "DataSaverEnabled"
+    METERED_CONNECTION_BLOCKED = "MeteredConnectionBlocked"
+    DOWNLOAD_FAILED = "DownloadFailed"
+    INSUFFICIENT_DISK_SPACE = "InsufficientDiskSpace"
+    LANGUAGE_PACK_LIMIT_EXCEEDED = "LanguagePackLimitExceeded"
+    SERVICE_LIMIT_EXCEEDED = "ServiceLimitExceeded"
+    INITIALIZATION_FAILED = "InitializationFailed"
+
+
+@dataclass(kw_only=True, slots=True)
+class BuiltInAIIssueDetails:
+    """
+    This issue reports a failure from a Built-in AI API.
+    """
+
+    api: BuiltInAIApi
+    """
+    The Built-in AI API that reported this issue.
+    """
+    reason: BuiltInAIIssueReason
+    """
+    Specific failure category for the Built-in AI operation.
+    """
+    source_language: str | None = field(
+        default=None, metadata={"cdp_name": "sourceLanguage"}
+    )
+    """
+    The requested BCP 47 source language tag. Omitted for APIs without language pairs
+    or when empty.
+    """
+    target_language: str | None = field(
+        default=None, metadata={"cdp_name": "targetLanguage"}
+    )
+    """
+    The requested BCP 47 target language tag. Omitted for APIs without language pairs
+    or when empty.
+    """
+    source_code_location: SourceCodeLocation | None = field(
+        default=None, metadata={"cdp_name": "sourceCodeLocation"}
+    )
+    """
+    The JavaScript source location where the Built-in AI call originated. Omitted when
+    the call stack location is unavailable or incomplete (no valid 1-based line and
+    column).
+    """
+
+
 class InspectorIssueCode(CDPStrEnum):
     """
     A unique identifier for the type of issue. Each type may use one of the optional
@@ -1199,6 +1322,11 @@ class InspectorIssueCode(CDPStrEnum):
     EMAIL_VERIFICATION_REQUEST_ISSUE = "EmailVerificationRequestIssue"
     LAZY_LOAD_IMAGE_ISSUE = "LazyLoadImageIssue"
     WEB_INSTALL_ISSUE = "WebInstallIssue"
+    VIEWPORT_FIT_COVER_MISSING_SAFE_AREA_INSET_TOP_ISSUE = (
+        "ViewportFitCoverMissingSafeAreaInsetTopIssue"
+    )
+    WEB_MCP_TOOL_REJECTION_ISSUE = "WebMCPToolRejectionIssue"
+    BUILT_IN_AI_ISSUE = "BuiltInAIIssue"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1328,6 +1456,21 @@ class InspectorIssueDetails:
     )
     web_install_issue_details: WebInstallIssueDetails | None = field(
         default=None, metadata={"cdp_name": "webInstallIssueDetails"}
+    )
+    viewport_fit_cover_missing_safe_area_inset_top_issue_details: (
+        ViewportFitCoverMissingSafeAreaInsetTopIssueDetails | None
+    ) = field(  # noqa: E501
+        default=None,
+        metadata={"cdp_name": "viewportFitCoverMissingSafeAreaInsetTopIssueDetails"},
+    )
+    web_mcp_tool_rejection_issue_details: WebMCPToolRejectionIssueDetails | None = (
+        field(  # noqa: E501
+            default=None,
+            metadata={"cdp_name": "webMCPToolRejectionIssueDetails"},
+        )
+    )
+    built_in_ai_issue_details: BuiltInAIIssueDetails | None = field(
+        default=None, metadata={"cdp_name": "builtInAIIssueDetails"}
     )
 
 

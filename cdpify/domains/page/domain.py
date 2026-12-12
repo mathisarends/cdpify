@@ -441,9 +441,10 @@ class Page:
     ) -> GetSpellCheckCustomDictionaryResult:
         """
         Returns the words that the frame's document added to its spell check custom
-        dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted. Page
-        script cannot read the dictionary back; this lets developers inspect it.
-        Experimental: this API may change or be removed.
+        dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted, in the
+        form the browser stores them, which can differ from the strings the page
+        supplied (e.g. normalized). Page script cannot read the dictionary back; this
+        lets developers inspect it. Experimental: this API may change or be removed.
         """
         _params: dict[str, Any] = {}
         _params["frameId"] = _encode_value(frame_id)
@@ -1507,6 +1508,7 @@ class Page:
         *,
         enabled: bool,
         cancel: bool | None = None,
+        mode: Literal["handle", "cancel"] | None = None,
     ) -> None:
         """
         Intercept file chooser requests and transfer control to protocol clients. When
@@ -1514,17 +1516,81 @@ class Page:
         Instead, a protocol event `Page.fileChooserOpened` is emitted.
 
         Args:
-            cancel: If true, cancels the dialog by emitting relevant events (if any) in
-                addition to not showing it if the interception is enabled (default:
-                false). Experimental: this API may change or be removed.
+            cancel: Deprecated: use `mode: "cancel"` instead. If true, cancels the
+                dialog by emitting relevant events (if any) in addition to not showing
+                it if the interception is enabled (default: false). Cannot be specified
+                together with `mode`. Experimental: this API may change or be removed.
+                Deprecated in the Chrome DevTools Protocol.
+            mode: Intercepts file chooser requests in the browser process instead of the
+                renderer, allowing both `<input type="file">` and File System Access
+                pickers (`showOpenFilePicker`, `showSaveFilePicker`,
+                `showDirectoryPicker`) to be intercepted. `Page.fileChooserOpened` omits
+                `backendNodeId` when `mode` is specified. - `handle`: emits
+                `Page.fileChooserOpened` with `requestId` and waits   for
+                `Page.handleFileChooser` to accept or cancel the dialog. - `cancel`:
+                emits `Page.fileChooserOpened` without `requestId` and   cancels the
+                dialog immediately. When omitted, falls back to legacy renderer-side
+                interception. When multiple sessions on the same target specify `mode`,
+                `Page.fileChooserOpened` is broadcast to all of them; if any session
+                uses `mode: "cancel"`, `Page.fileChooserOpened` is emitted without
+                `requestId` and the dialog is canceled immediately; otherwise the first
+                `Page.handleFileChooser` response wins and the chooser is canceled once
+                all participating sessions disable interception, call `Page.disable`, or
+                disconnect. Mixing `mode` with legacy interception across different
+                sessions on the same target is rejected with an error. If another
+                intercepted chooser opens while one is pending, the earlier pending
+                chooser is canceled (concurrent `<input type="file">` requests are
+                instead rejected before interception). `mode: "handle"` requires local
+                file access permissions. Ignored when `enabled` is false. Experimental:
+                this API may change or be removed.
         """
         _params: dict[str, Any] = {}
         _params["enabled"] = enabled
         if cancel is not None:
             _params["cancel"] = cancel
+        if mode is not None:
+            _params["mode"] = mode
 
         await self._executor.execute(
             method=PageCommand.SET_INTERCEPT_FILE_CHOOSER_DIALOG,
+            params=_params,
+        )
+
+    async def handle_file_chooser(
+        self,
+        *,
+        request_id: str,
+        action: Literal["accept", "cancel"],
+        paths: list[str] | None = None,
+    ) -> None:
+        """
+        Accepts or cancels a file chooser dialog that was intercepted via
+        `Page.setInterceptFileChooserDialog` with `mode: "handle"`. When `action` is
+        `accept` for a directory picker, the follow-up directory confirmation prompt is
+        also accepted. Restricted-directory dialogs and permission requests made later
+        by the page are not affected. Experimental: this API may change or be removed.
+
+        Args:
+            request_id: Identifier from `Page.fileChooserOpened` for the file chooser
+                request to handle.
+            action: Action to take: 'accept' to select `paths` (canceling the dialog if
+                the paths cannot be selected for the requested dialog type) or 'cancel'
+                to dismiss the dialog.
+            paths: Non-empty array of absolute file or directory paths to select when
+                action is 'accept'. The paths must not contain '.' or '..' components or
+                null characters. On Windows, their components must not end with a dot or
+                a space, a colon is only allowed in the drive letter, and the Win32 file
+                and device namespace prefixes are not allowed. Required for `accept` and
+                ignored for `cancel`.
+        """
+        _params: dict[str, Any] = {}
+        _params["requestId"] = request_id
+        _params["action"] = action
+        if paths is not None:
+            _params["paths"] = _encode_value(paths)
+
+        await self._executor.execute(
+            method=PageCommand.HANDLE_FILE_CHOOSER,
             params=_params,
         )
 

@@ -43,9 +43,6 @@ class EmulationCommand(StrEnum):
         "Emulation.setDefaultBackgroundColorOverride"
     )
     SET_SAFE_AREA_INSETS_OVERRIDE = "Emulation.setSafeAreaInsetsOverride"
-    SET_VIRTUAL_KEYBOARD_GEOMETRY_OVERRIDE = (
-        "Emulation.setVirtualKeyboardGeometryOverride"
-    )
     SET_DEVICE_METRICS_OVERRIDE = "Emulation.setDeviceMetricsOverride"
     SET_DEVICE_POSTURE_OVERRIDE = "Emulation.setDevicePostureOverride"
     CLEAR_DEVICE_POSTURE_OVERRIDE = "Emulation.clearDevicePostureOverride"
@@ -162,23 +159,6 @@ class SetSafeAreaInsetsOverrideParams:
 
 
 @dataclass(kw_only=True, slots=True)
-class SetVirtualKeyboardGeometryOverrideParams:
-    """
-    Overrides virtual keyboard geometry in CSS pixels, relative to the top-level
-    viewport. The provided rect is used for navigator.virtualKeyboard.boundingRect,
-    geometrychange events, and env(keyboard-inset-*) values on the inspected frame. The
-    override applies independently of navigator.virtualKeyboard.overlaysContent so
-    clients can preview overlay geometry without mutating page state. Values are rounded
-    to the nearest CSS pixel. Omitting the rect clears the override. Experimental: this
-    API may change or be removed.
-    """
-
-    keyboard_rect: dom.Rect | None = field(
-        default=None, metadata={"cdp_name": "keyboardRect"}
-    )
-
-
-@dataclass(kw_only=True, slots=True)
 class SetDeviceMetricsOverrideParams:
     """
     Overrides the values of device screen dimensions (window.screen.width,
@@ -268,7 +248,7 @@ class SetDeviceMetricsOverrideParams:
     continuous. Deprecated, use Emulation.setDevicePostureOverride. Experimental: this
     API may change or be removed. Deprecated in the Chrome DevTools Protocol.
     """
-    scrollbar_type: Literal["overlay", "default"] | None = field(
+    scrollbar_type: Literal["overlay", "classic", "default"] | None = field(
         default=None, metadata={"cdp_name": "scrollbarType"}
     )
     """

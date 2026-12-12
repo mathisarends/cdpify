@@ -53,6 +53,24 @@ class Target:
             params=_params,
         )
 
+    async def load_target(
+        self,
+        *,
+        target_id: TargetID,
+    ) -> None:
+        """
+        Starts loading an unloaded tab target without focusing it and returns without
+        waiting for the load to finish. Does nothing if the tab is already loaded, is
+        loading, or crashed. Experimental: this API may change or be removed.
+        """
+        _params: dict[str, Any] = {}
+        _params["targetId"] = _encode_value(target_id)
+
+        await self._executor.execute(
+            method=TargetCommand.LOAD_TARGET,
+            params=_params,
+        )
+
     async def attach_to_target(
         self,
         *,

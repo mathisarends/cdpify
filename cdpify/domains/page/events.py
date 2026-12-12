@@ -85,6 +85,19 @@ class FileChooserOpenedEvent:
     Input node id. Only present for file choosers opened via an `<input type="file">`
     element. Experimental: this API may change or be removed.
     """
+    type: Literal["openFile", "saveFile", "directory"] | None = None
+    """
+    File chooser dialog type. Only present when intercepted in the browser via
+    `Page.setInterceptFileChooserDialog` with `mode`. Experimental: this API may change
+    or be removed.
+    """
+    request_id: str | None = field(default=None, metadata={"cdp_name": "requestId"})
+    """
+    Identifier for this file chooser request, to be passed back to
+    `Page.handleFileChooser`. Only present when intercepted in the browser via
+    `Page.setInterceptFileChooserDialog` with `mode: "handle"` (and no session on the
+    target uses `mode: "cancel"`). Experimental: this API may change or be removed.
+    """
 
 
 @dataclass(kw_only=True, slots=True)

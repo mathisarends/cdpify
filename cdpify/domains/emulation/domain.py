@@ -194,29 +194,6 @@ class Emulation:
             params=_params,
         )
 
-    async def set_virtual_keyboard_geometry_override(
-        self,
-        *,
-        keyboard_rect: dom.Rect | None = None,
-    ) -> None:
-        """
-        Overrides virtual keyboard geometry in CSS pixels, relative to the top-level
-        viewport. The provided rect is used for navigator.virtualKeyboard.boundingRect,
-        geometrychange events, and env(keyboard-inset-*) values on the inspected frame.
-        The override applies independently of navigator.virtualKeyboard.overlaysContent
-        so clients can preview overlay geometry without mutating page state. Values are
-        rounded to the nearest CSS pixel. Omitting the rect clears the override.
-        Experimental: this API may change or be removed.
-        """
-        _params: dict[str, Any] = {}
-        if keyboard_rect is not None:
-            _params["keyboardRect"] = _encode_value(keyboard_rect)
-
-        await self._executor.execute(
-            method=EmulationCommand.SET_VIRTUAL_KEYBOARD_GEOMETRY_OVERRIDE,
-            params=_params,
-        )
-
     async def set_device_metrics_override(
         self,
         *,
@@ -234,7 +211,7 @@ class Emulation:
         viewport: page.Viewport | None = None,
         display_feature: DisplayFeature | None = None,
         device_posture: DevicePosture | None = None,
-        scrollbar_type: Literal["overlay", "default"] | None = None,
+        scrollbar_type: Literal["overlay", "classic", "default"] | None = None,
         screen_orientation_lock_emulation: bool | None = None,
         viewport_meta: Literal["enable", "default"] | None = None,
         text_layout_mode: Literal["mobile", "default"] | None = None,
