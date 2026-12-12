@@ -8,7 +8,7 @@ How to work on `cdpify` itself.
 cdpify/
   client.py                  CdpConnection and session-bound CdpClient
   executor.py                command execution and deadlines
-  events/                    subscriptions, routing and dispatch
+  events/                    subscriptions, routing, dispatch and session state
   codec.py                   dataclass <-> wire-format conversion
   transport.py               Transport protocol
   transports/websocket.py    built-in WebSocket transport

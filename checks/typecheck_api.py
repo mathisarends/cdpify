@@ -10,7 +10,7 @@ from cdpify import (
     TransportEvent,
 )
 from cdpify.domains import Page
-from cdpify.domains.network import RequestWillBeSentEvent
+from cdpify.domains.network import LoadingFinishedEvent, RequestWillBeSentEvent
 from cdpify.domains.runtime import CallArgument, EvaluateResult
 
 
@@ -29,6 +29,9 @@ async def _check_public_api(url: str) -> None:
         attached = await connection.attach(target.target_id)
         assert_type(attached, CdpClient)
         assert_type(attached.session_id, str)
+        assert_type(attached.target_id, str | None)
+        assert_type(attached.parent, CdpClient | CdpConnection)
+        assert_type(attached.is_closed, bool)
         await _use_endpoint(attached)
         bound = connection.for_session("S1")
         assert_type(bound, CdpClient)
@@ -39,6 +42,15 @@ async def _check_public_api(url: str) -> None:
             received = await events.next(timeout_seconds=1)
             assert_type(received, ReceivedEvent[RequestWillBeSentEvent])
             assert_type(received.value.request.url, str)
+            assert_type(received.client, CdpClient | CdpConnection)
+            await _use_endpoint(received.client)
+        assert_type(
+            connection.listen_all(RequestWillBeSentEvent, LoadingFinishedEvent),
+            EventSubscription[
+                ReceivedEvent[RequestWillBeSentEvent | LoadingFinishedEvent]
+            ],
+        )
+        await attached.wait_closed()
         assert_type(connection.listen_all_raw(), EventSubscription[TransportEvent])
         assert_type(Page(connection), Page)
         assert_type(Page(_Executor()), Page)
@@ -49,6 +61,10 @@ async def _use_endpoint(client: CdpClient | CdpConnection) -> None:
     assert_type(result, EvaluateResult)
     assert_type(
         client.listen(RequestWillBeSentEvent), EventSubscription[RequestWillBeSentEvent]
+    )
+    assert_type(
+        client.listen(RequestWillBeSentEvent, LoadingFinishedEvent),
+        EventSubscription[RequestWillBeSentEvent | LoadingFinishedEvent],
     )
     raw = await client.execute("Page.enable")
     assert_type(raw, dict[str, Any])

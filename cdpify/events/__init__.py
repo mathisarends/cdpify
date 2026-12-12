@@ -1,5 +1,6 @@
 from .dispatcher import EventDispatcher, RawCDPEvent
-from .router import EventRouter, ReceivedEvent
+from .router import EventRouter
+from .session import SessionState
 from .subscription import EventSubscription
 
 __all__ = [
@@ -7,5 +8,5 @@ __all__ = [
     "EventRouter",
     "EventSubscription",
     "RawCDPEvent",
-    "ReceivedEvent",
+    "SessionState",
 ]

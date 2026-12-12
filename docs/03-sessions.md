@@ -22,7 +22,8 @@ with urlopen("http://localhost:9222/json/version", timeout=5) as response:
 ## Attach to a target
 
 `await connection.attach(target_id)` sends `Target.attachToTarget` with
-`flatten=True`. The returned client has a read-only `session_id` of type `str`.
+`flatten=True`. The returned client has a read-only `session_id` of type `str`
+and remembers the `target_id` it is attached to.
 
 ```python
 from cdpify import CdpConnection
@@ -71,6 +72,39 @@ await tab.page.enable()
 await tab.execute("Runtime.evaluate", {"expression": "1 + 1"})
 ```
 
+An open session has exactly one client. `for_session()` returns the same
+object every time, and `attach()` returns that object too, so its cached
+domains are created once and its state is visible to everyone who holds it.
+
+## Auto-attach and nested sessions
+
+`Target.setAutoAttach` makes Chrome attach to related targets on its own:
+popups and new tabs from the browser session, and workers and out-of-process
+frames from a tab's session. Chrome announces each attachment with
+`Target.attachedToTarget` on the session that enabled auto-attach.
+
+```python
+from cdpify.domains.target import AttachedToTargetEvent
+
+async with tab.listen(AttachedToTargetEvent) as attached:
+    await tab.target.set_auto_attach(
+        auto_attach=True, wait_for_debugger_on_start=False, flatten=True
+    )
+    async for event in attached:
+        child = connection.for_session(event.session_id)
+        print(event.target_info.type, child.target_id)  # child.parent is tab
+```
+
+The connection records every attachment it sees, whichever way it started:
+
+| Property | Value |
+| --- | --- |
+| `client.target_id` | The target the session is attached to. `None` only for a session ID the connection never saw being attached. |
+| `client.parent` | The client whose session attached this one, or the connection for a root attachment. |
+
+`await child.detach()` works at every level. It sends
+`Target.detachFromTarget` on the parent's route.
+
 ## Concurrency
 
 Clients keep their routes when shared between tasks. Given two open sessions:
@@ -94,12 +128,28 @@ yields events from every scope together with their session IDs. See
 ## When a session ends
 
 `await tab.detach()` releases the session. Chrome also reports detachment
-when a target closes. In either case, all clients bound to that session
-share its lifetime, including clients obtained through `for_session()`.
+when a target closes. In either case:
 
 - Existing subscriptions drain their buffered events and then end.
 - New commands and subscriptions raise `CDPSessionClosedError` locally.
+- Commands that are still waiting for their reply raise
+  `CDPSessionClosedError` right away. Chrome never answers them, so they
+  would otherwise wait for the command deadline.
+- Sessions attached through the closed one end with it. Chrome does not
+  report them separately.
 - Other sessions on the same target remain usable after a single detach.
+
+`tab.is_closed` tells whether the session has ended, and
+`await tab.wait_closed()` returns once it has. Use it to release what you keep
+per tab without a detach listener of your own:
+
+```python
+async def forget_when_closed(tab: CdpClient, tabs: dict[str, CdpClient]) -> None:
+    await tab.wait_closed()
+    tabs.pop(tab.session_id, None)
+```
+
+A session also counts as closed once its connection ends.
 
 After reconnecting, attach again or bind a session on the new connection.
 Previously cached domain objects still belong to the old connection.
@@ -108,9 +158,8 @@ Previously cached domain objects still belong to the old connection.
 
 Choose the route for both generated and raw commands through the receiver.
 Protocol parameters called `sessionId` remain regular typed parameters.
-`client.detach()` sends `Target.detachFromTarget` on the root connection.
-If a parent session attached a child, send the command on that parent with
-`await parent.target.detach_from_target(session_id=child_id)`.
+`client.detach()` sends `Target.detachFromTarget` on the route that attached
+the session: the root connection, or the parent session of a nested one.
 
 ## Timeouts
 
