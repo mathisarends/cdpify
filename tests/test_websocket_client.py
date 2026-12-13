@@ -114,6 +114,41 @@ async def test_browser_closure_ends_listeners_and_client_can_reconnect() -> None
 
 
 @pytest.mark.asyncio
+async def test_immediate_reconnect_after_interrupted_command() -> None:
+    async def respond(socket: ServerConnection) -> None:
+        command = json.loads(await socket.recv())
+        if command["method"] == "Test.interrupt":
+            await socket.close(1011, "browser restarted")
+            return
+        await socket.send(
+            json.dumps(
+                {"method": "Test.event", "sessionId": "S1", "params": {"value": 7}}
+            )
+        )
+        await socket.send(json.dumps({"id": command["id"], "result": {"ok": True}}))
+        await socket.wait_closed()
+
+    async with asyncio.timeout(5), serve(respond, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        client = CdpConnection(f"ws://127.0.0.1:{port}")
+        await client.connect()
+        old = client.for_session("S1")
+        previous = old.listen(_Event)
+        with pytest.raises(CDPConnectionError, match="browser restarted"):
+            await old.execute("Test.interrupt")
+
+        # Reconnect before yielding to the previous socket's cleanup.
+        async with client:
+            assert previous.closed
+            assert old.is_closed
+            current = client.for_session("S1")
+            async with current.listen(_Event) as events:
+                assert await current.execute("Test.command") == {"ok": True}
+                assert await events.next(timeout_seconds=2) == _Event(7)
+                assert not current.is_closed
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("direct_transport", [False, True])
 async def test_overlapping_connects_open_only_one_socket(
     direct_transport: bool,
