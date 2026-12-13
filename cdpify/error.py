@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
+from functools import partial
 from typing import Any, Self
 
 
 class CDPError(Exception):
     """Base class for all cdpify errors."""
+
+    # Copying and unpickling call the class with self.args, which holds only the
+    # message. A subclass with its own constructor parameters therefore needs a
+    # __reduce__ that returns them.
 
 
 class CDPConnectionError(CDPError):
@@ -19,6 +24,9 @@ class CDPSessionClosedError(CDPConnectionError):
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
         super().__init__(f"Session {session_id!r} is closed")
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return type(self), (self.session_id,), self.__dict__
 
 
 class CDPCommandError(CDPError):
@@ -39,6 +47,10 @@ class CDPCommandError(CDPError):
         if data:
             detail = f"{detail} ({data})"
         super().__init__(detail)
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        arguments = (self.method, self.code, self.message, self.data)
+        return type(self), arguments, self.__dict__
 
     @classmethod
     def from_response(cls, method: str, error: dict[str, Any]) -> Self:
@@ -70,6 +82,9 @@ class CDPEventOverflowError(CDPError):
             'select overflow="drop_oldest" for a lossy stream.'
         )
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        return type(self), (self.max_queue_size, self.dropped_events), self.__dict__
+
 
 class CDPDecodeError(CDPError):
     """A CDP payload is missing fields required by its generated model."""
@@ -89,6 +104,10 @@ class CDPDecodeError(CDPError):
             f"Cannot decode {model_type.__module__}.{model_type.__qualname__} "
             f"at {location}: missing required fields {', '.join(missing_fields)}"
         )
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        rebuild = partial(type(self), path=self.path)
+        return rebuild, (self.model_type, self.missing_fields), self.__dict__
 
     def _prepend(self, name: str) -> CDPDecodeError:
         return type(self)(self.model_type, self.missing_fields, path=(name, *self.path))

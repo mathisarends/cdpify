@@ -23,6 +23,9 @@ Upgrading from 0.7.0? See the
 
 ### Added
 
+- All cdpify errors can be copied and pickled with their fields and notes. A
+  `CDPCommandError` raised in a `ProcessPoolExecutor` used to break the pool
+  ([#48](https://github.com/mathisarends/cdpify/issues/48)).
 - `listen(A, B, ...)` and `listen_all(A, B, ...)` deliver several event types
   through one subscription in the order Chrome sent them, typed as their
   union.
