@@ -77,10 +77,16 @@ class EventRouter:
             return False
         if event.method == "Target.attachedToTarget":
             self._record_attachment(event)
+        # A buffered event may outlive the session registry. Keep the route
+        # with the event without registering unknown IDs on raw-only streams.
+        route = self._sessions.get(event.session_id) if event.session_id else None
         handled = await self._dispatcher.dispatch(
             event.method,
             RawCDPEvent(
-                params=event.params, session_id=event.session_id, method=event.method
+                params=event.params,
+                session_id=event.session_id,
+                method=event.method,
+                session=route,
             ),
         )
         if event.method == "Target.detachedFromTarget":
@@ -135,17 +141,26 @@ class EventRouter:
         self,
         *event_types: type[T],
         wrap: Callable[[T, str | None], R],
+        wrap_closed: Callable[[T, SessionState], R] | None = None,
         timeout_seconds: float | None = None,
         event_name: str | None = None,
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[R]:
-        """Subscribe in every scope; ``wrap`` pairs an event with its session ID."""
+        """Pair each event with its route, including sessions closed before read."""
         types_by_name = _resolve_event_types(event_types, event_name)
         decode = _decoder(types_by_name)
+
+        def convert(event: RawCDPEvent) -> R:
+            value = decode(event)
+            session = event.session
+            if wrap_closed is not None and session is not None and session.is_closed:
+                return wrap_closed(value, session)
+            return wrap(value, event.session_id)
+
         return self._subscribe(
             tuple(types_by_name),
-            lambda event: wrap(decode(event), event.session_id),
+            convert,
             all_sessions=True,
             timeout_seconds=timeout_seconds,
             max_queue_size=max_queue_size,
@@ -239,7 +254,7 @@ class EventRouter:
             return
         state = self.session(session_id)
         # The envelope names the session that attached this one, if any.
-        state.parent_id = event.session_id
+        state.parent = self.session(event.session_id) if event.session_id else None
         target_info = event.params.get("targetInfo")
         target_id = (
             target_info.get("targetId") if isinstance(target_info, dict) else None

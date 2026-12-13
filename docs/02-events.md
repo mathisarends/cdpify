@@ -148,6 +148,9 @@ async for received in connection.listen_all(RequestPausedEvent):
 An open session always has the same client, so `received.client` is the
 object `attach()` or `for_session()` returned for that session. Use
 `received.client.target_id` to find out which tab a session event belongs to.
+Buffered events keep the original target and parent even if the session has
+ended by the time you read them. In that case `received.client.is_closed` is
+true and the client cannot send commands.
 
 ## Running several listeners
 

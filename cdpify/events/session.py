@@ -8,14 +8,14 @@ from cdpify.error import CDPSessionClosedError
 class SessionState:
     """What a connection knows about one flat session, shared by its clients.
 
-    ``target_id`` and ``parent_id`` come from ``Target.attachedToTarget``. A
+    ``target_id`` and ``parent`` come from ``Target.attachedToTarget``. A
     parent of None means the session was attached through the root connection.
     """
 
     __slots__ = (
         "session_id",
         "target_id",
-        "parent_id",
+        "parent",
         "_closed",
         "_commands",
         "_interrupted",
@@ -24,10 +24,14 @@ class SessionState:
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
         self.target_id: str | None = None
-        self.parent_id: str | None = None
+        self.parent: SessionState | None = None
         self._closed = asyncio.Event()
         self._commands: set[asyncio.Task[Any]] = set()
         self._interrupted: set[asyncio.Task[Any]] = set()
+
+    @property
+    def parent_id(self) -> str | None:
+        return self.parent.session_id if self.parent is not None else None
 
     @property
     def is_closed(self) -> bool:

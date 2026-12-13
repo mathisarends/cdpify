@@ -5,6 +5,8 @@ from typing import Any
 
 from cdpify.codec import decode_cdp
 
+from .session import SessionState
+
 logger = logging.getLogger(__name__)
 _NOT_DECODED = object()
 
@@ -14,6 +16,7 @@ class RawCDPEvent:
     params: dict[str, Any]  # smelt: ignore[MOD011] -- Original wire payload by API.
     session_id: str | None = None
     method: str = ""
+    session: SessionState | None = field(default=None, repr=False, compare=False)
     _decoded: dict[type, Any] = field(  # smelt: ignore[MOD011] -- Lazy decode cache.
         default_factory=dict, init=False, repr=False, compare=False
     )

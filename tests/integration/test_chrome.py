@@ -12,7 +12,7 @@ import pytest_asyncio
 
 from cdpify import CdpClient, CdpConnection, CDPTimeoutError
 from cdpify.domains.page import FrameNavigatedEvent, LoadEventFiredEvent
-from cdpify.domains.runtime import CallArgument
+from cdpify.domains.runtime import CallArgument, ConsoleAPICalledEvent
 from cdpify.domains.target import AttachedToTargetEvent
 from cdpify.error import CDPSessionClosedError, CDPStreamClosedError
 from cdpify.transports import websocket as websocket_module
@@ -271,6 +271,23 @@ async def test_auto_attached_worker_detaches_through_its_parent(
 
     assert worker.is_closed is True
     assert (await tab.runtime.evaluate(expression="2 + 2")).result.value == 4
+
+
+@pytest.mark.asyncio
+async def test_worker_console_event_keeps_its_origin_after_detach(connection) -> None:
+    tab = await page(connection)
+    worker = await worker_of(connection, tab)
+    await worker.runtime.enable()
+    async with connection.listen_all(ConsoleAPICalledEvent) as messages:
+        await worker.runtime.evaluate(expression="console.log('worker')")
+        await worker.detach()
+        received = await messages.next(timeout_seconds=5)
+
+    assert received.value.args[0].value == "worker"
+    assert received.session_id == worker.session_id
+    assert received.client.is_closed
+    assert received.client.target_id == worker.target_id
+    assert received.client.parent is tab
 
 
 @pytest.mark.asyncio
