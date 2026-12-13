@@ -2,10 +2,10 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-13
 
 Upgrading from 0.7.0? See the
-[migration guide](docs/migration.md#070--unreleased).
+[migration guide](docs/migration.md#070--080).
 
 ### Breaking changes
 

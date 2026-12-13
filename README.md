@@ -90,9 +90,9 @@ to start Chrome and find a page's WebSocket URL. Inside
 For several tabs, `await browser.attach(target_id)` returns a session-bound
 `CdpClient` with the same domain namespaces.
 
-Upgrading from 0.6.x? Replace `CdpClient(page_ws_url)` with
-`CdpConnection(page_ws_url)`. The [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md#06x--070)
-shows how to update session handling and raw commands.
+Upgrading? The [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md)
+lists what to change for each release. Coming from 0.6.x, start by replacing
+`CdpClient(page_ws_url)` with `CdpConnection(page_ws_url)`.
 
 ## Explore cdpify
 
