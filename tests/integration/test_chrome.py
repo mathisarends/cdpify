@@ -238,6 +238,19 @@ async def test_detach_releases_only_one_attachment(connection: CdpConnection) ->
 
 
 @pytest.mark.asyncio
+async def test_detach_after_closing_the_tab_never_fails(
+    connection: CdpConnection,
+) -> None:
+    # Whether Chrome still knows the session when the command arrives varies.
+    for _ in range(20):
+        tab = await page(connection)
+        await tab.page.close()
+        await tab.detach()
+        assert tab.is_closed is True
+        await tab.detach()
+
+
+@pytest.mark.asyncio
 async def test_command_in_flight_fails_when_its_tab_closes(
     connection: CdpConnection,
 ) -> None:

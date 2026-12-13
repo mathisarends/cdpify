@@ -8,7 +8,9 @@ import pytest
 
 from cdpify import (
     CdpClient,
+    CDPCommandError,
     CdpConnection,
+    CDPConnectionError,
     CDPSessionClosedError,
     CDPStreamClosedError,
     ReceivedEvent,
@@ -297,8 +299,7 @@ async def test_reconnect_does_not_reactivate_old_clients() -> None:
             await cached.enable()
         with pytest.raises(CDPSessionClosedError):
             old.listen_raw()
-        with pytest.raises(CDPSessionClosedError):
-            await old.detach()
+        await old.detach()
         await connection.for_session("A").page.enable()
         transport.execute.assert_awaited_once_with(
             method="Page.enable", params={}, session_id="A", timeout_seconds=None
@@ -336,8 +337,7 @@ async def test_detach_uses_root_and_ends_the_session_even_without_an_event() -> 
                 await events.next(timeout_seconds=1)
         with pytest.raises(CDPSessionClosedError):
             await cached.enable()
-        with pytest.raises(CDPSessionClosedError):
-            await alias.detach()
+        await alias.detach()
         with pytest.raises(CDPSessionClosedError):
             await connection.for_session("A").execute("Page.enable")
         transport.execute.assert_awaited_once_with(
@@ -360,6 +360,57 @@ async def test_unsuccessful_detach_leaves_session_usable() -> None:
             await client.detach()
         await client.page.enable()
         assert transport.execute.await_args.kwargs["session_id"] == "A"
+
+
+@pytest.mark.asyncio
+async def test_detach_succeeds_if_the_target_closes_first() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("A")
+
+        async def reject(**kwargs: object) -> None:
+            transport.detach("A")
+            await client.wait_closed()
+            raise CDPCommandError(
+                "Target.detachFromTarget", -32602, "No session with given id"
+            )
+
+        transport.execute.side_effect = reject
+        await client.detach()
+
+        transport.execute.assert_awaited_once()
+        assert client.is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_detach_succeeds_if_the_connection_closes_first() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("A")
+
+        async def lose_connection(**kwargs: object) -> None:
+            await connection.disconnect()
+            raise CDPConnectionError("Disconnected")
+
+        transport.execute.side_effect = lose_connection
+        await client.detach()
+
+        assert client.is_closed is True
+
+
+@pytest.mark.asyncio
+async def test_rejected_detach_of_an_open_session_raises() -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        client = connection.for_session("unknown")
+        transport.execute.side_effect = CDPCommandError(
+            "Target.detachFromTarget", -32602, "No session with given id"
+        )
+
+        with pytest.raises(CDPCommandError, match="No session with given id"):
+            await client.detach()
+
+        assert client.is_closed is False
 
 
 @pytest.mark.asyncio

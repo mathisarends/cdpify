@@ -7,7 +7,7 @@ from functools import partial
 from typing import Any, Literal, Self
 
 from .domains import DomainAccessors
-from .error import CDPConnectionError
+from .error import CDPConnectionError, CDPError
 from .event_queue import OverflowPolicy
 from .events import EventRouter, EventSubscription, SessionState
 from .executor import BoundCommandExecutor
@@ -403,11 +403,19 @@ class CdpClient(_CdpEndpoint):
         """Detach this session and end its streams, leaving the target open.
 
         The command is sent on the route that attached the session, so nested
-        sessions detach the same way as root attachments.
+        sessions detach the same way as root attachments. Does nothing if the
+        session has already ended, for example because its tab was closed.
         """
-        self._session.ensure_open()
-        parent = self.parent
-        await parent.target.detach_from_target(session_id=self.session_id)
+        if self.is_closed:
+            return
+        try:
+            await self.parent.target.detach_from_target(session_id=self.session_id)
+        except CDPError:
+            # The session can end while the command is on its way. Chrome reports
+            # that before it rejects the command for the unknown session.
+            if self.is_closed:
+                return
+            raise
         # Some transports deliver the reply before Target.detachedFromTarget.
         self._event_router.close_session(self.session_id)
 
