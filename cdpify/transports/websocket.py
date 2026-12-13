@@ -76,6 +76,8 @@ class WebSocketTransport:
         """Select callback delivery before connecting; None selects events()."""
         if self.is_connected:
             raise CDPConnectionError("Set the event handler before connecting")
+        if handler is not None:
+            self._event_queue.finish()
         self._event_handler = handler
 
     async def __aenter__(self) -> Self:
@@ -92,39 +94,21 @@ class WebSocketTransport:
             if self.is_connected:
                 raise CDPConnectionError("Already connected")
 
-            endpoint = _parse_url(self.url)
-            logger.info("Connecting to %s", _redact_url(self.url))
-            # By default, websockets applies the proxy settings of the environment
-            # or system to every host, including a browser on this machine.
-            proxy_options: dict[str, Any] = (
-                {"proxy": None} if _is_loopback(endpoint.host) else {}
-            )
             try:
-                self._ws = await connect(
-                    self.url,
-                    max_size=self._max_frame_size,
-                    additional_headers=self._additional_headers,
-                    compression=self._compression,
-                    open_timeout=self._open_timeout_seconds,
-                    close_timeout=self._close_timeout_seconds,
-                    **proxy_options,
-                )
-            except Exception as error:
-                # Parsing a redirect can raise InvalidURI or a plain ValueError
-                # quoting a secret from the target's malformed host or port.
-                if isinstance(error, (InvalidURI, SecurityError)) or isinstance(
-                    error.__context__, InvalidStatus
-                ):
-                    raise CDPConnectionError(
-                        "Connection failed: cannot follow the server's redirect"
-                    ) from None
-                raise CDPConnectionError(f"Connection failed: {error}") from error
+                self._ws = await self._open_websocket()
+            except BaseException:
+                # An early reader must also wake on a failed or cancelled dial.
+                self._event_queue.finish()
+                raise
 
             self._is_shutting_down = False
             self._shutdown_task = None
-            self._event_queue = EventQueue(
-                self._max_queue_size, overflow=self._overflow
-            )
+            # Reuse the initial queue for readers waiting before connect().
+            # A previous stream must remain available for draining.
+            if self._event_stream_closed or self._event_queue.drained:
+                self._event_queue = EventQueue(
+                    self._max_queue_size, overflow=self._overflow
+                )
             self._event_stream_closed = False
             self._message_loop_task = asyncio.create_task(self._run_message_loop())
             logger.info("Connected")
@@ -165,15 +149,40 @@ class WebSocketTransport:
                 # waiting. Observe that failure even if sending raises first.
                 future.exception()
 
-    async def events(self) -> AsyncIterator[TransportEvent]:
+    def events(self) -> AsyncIterator[TransportEvent]:
+        """Bind to the current stream now, even if iteration starts later."""
         if self._event_handler is not None:
             raise RuntimeError("Events are being delivered to the event handler")
-        queue = self._event_queue
-        while True:
-            event = await queue.get()
-            if event is None:
-                return
-            yield event
+        return _read_events(self._event_queue)
+
+    async def _open_websocket(self) -> ClientConnection:
+        endpoint = _parse_url(self.url)
+        logger.info("Connecting to %s", _redact_url(self.url))
+        # By default, websockets applies the proxy settings of the environment
+        # or system to every host, including a browser on this machine.
+        proxy_options: dict[str, Any] = (
+            {"proxy": None} if _is_loopback(endpoint.host) else {}
+        )
+        try:
+            return await connect(
+                self.url,
+                max_size=self._max_frame_size,
+                additional_headers=self._additional_headers,
+                compression=self._compression,
+                open_timeout=self._open_timeout_seconds,
+                close_timeout=self._close_timeout_seconds,
+                **proxy_options,
+            )
+        except Exception as error:
+            # Parsing a redirect can raise InvalidURI or a plain ValueError
+            # quoting a secret from the target's malformed host or port.
+            if isinstance(error, (InvalidURI, SecurityError)) or isinstance(
+                error.__context__, InvalidStatus
+            ):
+                raise CDPConnectionError(
+                    "Connection failed: cannot follow the server's redirect"
+                ) from None
+            raise CDPConnectionError(f"Connection failed: {error}") from error
 
     async def _send_and_receive(
         self,
@@ -359,6 +368,13 @@ class WebSocketTransport:
             raise CDPCommandError.from_response(method, response["error"])
         logger.debug("<- #%s: OK", message_id)
         return response.get("result", {})
+
+
+async def _read_events(
+    queue: EventQueue[TransportEvent],
+) -> AsyncIterator[TransportEvent]:
+    while (event := await queue.get()) is not None:
+        yield event
 
 
 def _parse_url(url: str) -> WebSocketURI:

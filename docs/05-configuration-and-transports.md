@@ -131,6 +131,9 @@ finally:
 
 Its `max_queue_size` and `overflow` options bound the buffer of its own
 `events()` stream with the same policies as connection subscriptions.
+Each call to `events()` binds to one connection, even if you start reading
+later. You can start a reader before the first `connect()`. It ends if that
+attempt fails or is cancelled. After reconnecting, call `events()` again.
 
 ### Custom transports
 
