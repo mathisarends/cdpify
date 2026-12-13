@@ -2,8 +2,11 @@ import asyncio
 import gc
 import json
 import traceback
+from datetime import date, datetime, time, timedelta, timezone
+from enum import Enum
 from http import HTTPStatus
 from unittest.mock import AsyncMock
+from uuid import UUID
 
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
@@ -19,6 +22,11 @@ from cdpify.error import (
 from cdpify.transport import TransportEvent
 from cdpify.transports import websocket as websocket_module
 from cdpify.transports.websocket import WebSocketTransport
+
+
+class _Color(Enum):
+    RED = "red"
+    DAY = date(2026, 1, 2)
 
 
 class _FakeWebSocket:
@@ -403,6 +411,52 @@ async def test_unsupported_parameter_is_rejected_before_sending(
         assert request["params"] == params
         socket.receive({"id": request["id"], "result": {"ok": True}})
         assert await asyncio.wait_for(command, timeout=1.0) == {"ok": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["json", "orjson"])
+@pytest.mark.parametrize(
+    "neighbor",
+    ["plain", None, chr(0xD800)],
+    ids=["plain", "null", "lone-surrogate"],
+)
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (_Color.RED, "red"),
+        (_Color.DAY, "2026-01-02"),
+        (UUID(int=1), "00000000-0000-0000-0000-000000000001"),
+        (date(2026, 1, 2), "2026-01-02"),
+        (time(3, 4, 5), "03:04:05"),
+        (datetime(2026, 1, 2, 3, 4, 5, 6), "2026-01-02T03:04:05.000006"),
+        (
+            datetime(2026, 1, 2, tzinfo=timezone(timedelta(minutes=19, seconds=32))),
+            "2026-01-02T00:00:00+00:19:32",
+        ),
+    ],
+)
+async def test_json_backends_encode_the_same_python_types(
+    monkeypatch: pytest.MonkeyPatch,
+    socket: _FakeWebSocket,
+    backend: str,
+    neighbor: str | None,
+    value: object,
+    expected: str,
+) -> None:
+    monkeypatch.setattr(
+        websocket_module,
+        "orjson",
+        None if backend == "json" else pytest.importorskip("orjson"),
+    )
+    async with WebSocketTransport("ws://example") as transport:
+        command = asyncio.create_task(
+            transport.execute("Test.command", {"value": [value], "next": neighbor})
+        )
+        payload, _ = await asyncio.wait_for(socket.sent.get(), timeout=1.0)
+        request = json.loads(payload)
+        assert request["params"] == {"value": [expected], "next": neighbor}
+        socket.receive({"id": request["id"], "result": {}})
+        await asyncio.wait_for(command, timeout=1.0)
 
 
 @pytest.mark.asyncio
