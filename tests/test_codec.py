@@ -105,6 +105,16 @@ def test_required_any_accepts_explicit_null() -> None:
         decode_cdp(Required, {})
 
 
+def test_unset_is_falsy_like_the_undefined_it_stands_for() -> None:
+    from cdpify.domains.runtime import EvaluateResult
+
+    undefined = decode_cdp(EvaluateResult, {"result": {"type": "undefined"}})
+
+    assert undefined.result.value is UNSET
+    assert not undefined.result.value
+    assert (undefined.result.value or "default") == "default"
+
+
 def test_unset_survives_copy_and_pickle() -> None:
     import copy
     import pickle
