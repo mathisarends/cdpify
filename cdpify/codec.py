@@ -181,6 +181,8 @@ def _resolve_field_types(model_type: type) -> dict[str, Any]:
 
 
 def _encode_value(value: Any) -> Any:
+    if value is UNSET:
+        raise TypeError("UNSET is only valid for omitted fields")
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     if is_dataclass(value) and not isinstance(value, type):

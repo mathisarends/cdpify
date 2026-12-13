@@ -86,6 +86,14 @@ def test_any_preserves_null_and_unset_omits_the_field() -> None:
     assert decode_cdp(CallArgument, {"value": None}).value is None
 
 
+@pytest.mark.parametrize("nested", [[UNSET], {"key": UNSET}, ([UNSET],)])
+def test_unset_cannot_be_used_inside_a_json_value(nested: object) -> None:
+    from cdpify.domains.runtime import CallArgument
+
+    with pytest.raises(TypeError, match="UNSET"):
+        encode_cdp(CallArgument(value=nested))
+
+
 def test_required_any_accepts_explicit_null() -> None:
     @dataclass
     class Required:
@@ -104,6 +112,8 @@ def test_unset_survives_copy_and_pickle() -> None:
     assert isinstance(UNSET, UnsetType)
     assert copy.deepcopy(UNSET) is UNSET
     assert pickle.loads(pickle.dumps(UNSET)) is UNSET
+    # Older pickles reconstruct this enum member by its original value.
+    assert UnsetType(0) is UNSET
 
 
 def test_ignores_unknown_wire_fields() -> None:
