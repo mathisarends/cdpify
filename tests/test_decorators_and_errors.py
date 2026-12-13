@@ -1,10 +1,23 @@
+import copy
 import inspect
+import pickle
+from collections.abc import Callable
 
 import pytest
 
 import cdpify
 from cdpify import error
-from cdpify.error import CDPCommandError, CDPTimeoutError
+from cdpify.domains.network import Response
+from cdpify.error import (
+    CDPCommandError,
+    CDPConnectionError,
+    CDPDecodeError,
+    CDPError,
+    CDPEventOverflowError,
+    CDPSessionClosedError,
+    CDPStreamClosedError,
+    CDPTimeoutError,
+)
 from cdpify.shared.decorators import deprecated
 
 
@@ -30,6 +43,49 @@ def test_command_error_includes_data_in_message() -> None:
 
 def test_timeout_error_is_builtin_timeout_error() -> None:
     assert issubclass(CDPTimeoutError, TimeoutError)
+
+
+_ERRORS = [
+    CDPError("failed"),
+    CDPConnectionError("Not connected"),
+    CDPSessionClosedError("S1"),
+    CDPCommandError("Page.navigate", -32000, "Cannot navigate", {"reason": "x"}),
+    CDPTimeoutError("Page.enable timed out after 1s"),
+    CDPStreamClosedError("closed"),
+    CDPEventOverflowError(10, 11),
+    CDPDecodeError(Response, ("status", "headers"), path=("response", "nested")),
+]
+
+
+def test_copy_cases_cover_every_error_class() -> None:
+    defined = {
+        value
+        for value in vars(error).values()
+        if isinstance(value, type) and issubclass(value, CDPError)
+    }
+
+    assert {type(case) for case in _ERRORS} == defined
+
+
+@pytest.mark.parametrize(
+    "clone",
+    [copy.copy, copy.deepcopy, lambda original: pickle.loads(pickle.dumps(original))],
+    ids=["copy", "deepcopy", "pickle"],
+)
+@pytest.mark.parametrize("case", _ERRORS, ids=lambda case: type(case).__name__)
+def test_errors_survive_copying_and_pickling(
+    case: CDPError, clone: Callable[[CDPError], CDPError]
+) -> None:
+    original = copy.copy(case)
+    original.add_note("while loading the page")
+
+    result = clone(original)
+
+    assert type(result) is type(original)
+    assert result is not original
+    assert str(result) == str(case)
+    assert result.args == case.args
+    assert vars(result) == {**vars(case), "__notes__": ["while loading the page"]}
 
 
 @pytest.mark.parametrize("module", [cdpify, error])
