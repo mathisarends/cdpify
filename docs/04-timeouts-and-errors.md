@@ -185,6 +185,11 @@ dictionary, or in raw WebSocket parameters, it raises `TypeError`. For example,
 if a script returns `undefined`, check `result.value is UNSET` before including
 that value in a list. Use `None` if you want a JSON `null` in its place.
 
+`UNSET` is falsy, so `if result.result.value:` treats `undefined` the way
+JavaScript does. Without `return_by_value=True`, objects such as DOM elements
+have no `value` either. Check `result.result.object_id` to see whether the
+script returned one.
+
 ## Deprecated commands
 
 Deprecated CDP commands still work but emit a `DeprecationWarning`. Use the

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 
 class UnsetType(Enum):
@@ -9,6 +10,10 @@ class UnsetType(Enum):
     # orjson serializes enums by value before a custom encoder can see them.
     # Keep the marker unencodable so it reaches the same check as stdlib JSON.
     UNSET = Ellipsis
+
+    def __bool__(self) -> Literal[False]:
+        # A script result that is undefined must not pass a truth test.
+        return False
 
     def __repr__(self) -> str:
         return "UNSET"
