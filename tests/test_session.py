@@ -529,6 +529,44 @@ async def test_events_from_every_scope_carry_the_client_of_their_route() -> None
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("end", ["detach", "parent", "reconnect"])
+async def test_buffered_event_keeps_its_original_target_and_parent(end: str) -> None:
+    transport = _Transport()
+    async with CdpConnection(transport=transport) as connection:
+        async with connection.listen_all(_Event) as events:
+            transport.attach("tab", "page-target")
+            transport.attach("worker", "worker-target", parent="tab")
+            transport.emit(TransportEvent("Test.event", {"value": 7}, "worker"))
+            await _delivered(connection)
+
+            if end == "reconnect":
+                await connection.disconnect()
+                await connection.connect()
+                transport.attach("worker", "different-target")
+            else:
+                transport.detach("tab" if end == "parent" else "worker")
+            await _delivered(connection)
+
+            received = await events.next(timeout_seconds=1)
+            assert received.value == _Event(value=7)
+            worker = received.client
+            assert isinstance(worker, CdpClient)
+            assert worker.session_id == "worker"
+            assert worker.is_closed
+            assert worker.target_id == "worker-target"
+            parent = worker.parent
+            assert isinstance(parent, CdpClient)
+            assert parent.target_id == "page-target"
+            assert parent.is_closed == (end != "detach")
+            if end == "detach":
+                assert parent is connection.for_session("tab")
+            if end == "reconnect":
+                assert connection.for_session("worker").target_id == "different-target"
+            with pytest.raises(CDPSessionClosedError):
+                await worker.page.enable()
+
+
+@pytest.mark.asyncio
 async def test_buffered_event_read_after_reconnect_carries_a_closed_client() -> None:
     transport = _Transport()
     connection = CdpConnection(transport=transport)

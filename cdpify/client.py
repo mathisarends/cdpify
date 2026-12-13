@@ -9,7 +9,7 @@ from typing import Any, Literal, Self
 from .domains import DomainAccessors
 from .error import CDPConnectionError
 from .event_queue import OverflowPolicy
-from .events import EventRouter, EventSubscription
+from .events import EventRouter, EventSubscription, SessionState
 from .executor import BoundCommandExecutor
 from .transport import CallbackTransport, Transport, TransportEvent
 from .unset import UNSET, UnsetType
@@ -231,7 +231,12 @@ class CdpConnection(_CdpEndpoint):
         This sends no command. An open session always has the same client, so
         its cached domains and its state are shared by everyone who asks.
         """
-        return self._client_in(self._event_router, session_id)
+        client = self._clients.get(session_id)
+        if client is None:
+            client = CdpClient(self, session_id)
+            if not client.is_closed:
+                self._clients[session_id] = client
+        return client
 
     def listen_all[T](
         self,
@@ -249,12 +254,18 @@ class CdpConnection(_CdpEndpoint):
         router = self._event_router
 
         def received(value: T, session_id: str | None) -> ReceivedEvent[T]:
-            client = self if session_id is None else self._client_in(router, session_id)
-            return ReceivedEvent(value, session_id, client)
+            if session_id is None:
+                return ReceivedEvent(value, None, self)
+            return from_session(value, router.session(session_id))
+
+        def from_session(value: T, session: SessionState) -> ReceivedEvent[T]:
+            client = self._client_in(router, session)
+            return ReceivedEvent(value, session.session_id, client)
 
         return router.listen_all(
             *event_types,
             wrap=received,
+            wrap_closed=from_session,
             timeout_seconds=timeout_seconds,
             event_name=event_name,
             max_queue_size=max_queue_size,
@@ -279,16 +290,10 @@ class CdpConnection(_CdpEndpoint):
             overflow=overflow,
         )
 
-    def _client_in(self, router: EventRouter, session_id: str) -> CdpClient:
-        if router is not self._event_router:
-            # A stream from before a reconnect only knows sessions that ended.
-            return CdpClient(self, session_id, _router=router)
-        client = self._clients.get(session_id)
-        if client is None:
-            client = CdpClient(self, session_id)
-            if not client.is_closed:
-                self._clients[session_id] = client
-        return client
+    def _client_in(self, router: EventRouter, session: SessionState) -> CdpClient:
+        if session.is_closed or router is not self._event_router:
+            return CdpClient(self, session.session_id, _router=router, _session=session)
+        return self.for_session(session.session_id)
 
     def _forget_client(self, session_id: str) -> None:
         self._clients.pop(session_id, None)
@@ -348,10 +353,11 @@ class CdpClient(_CdpEndpoint):
         session_id: str,
         *,
         _router: EventRouter | None = None,
+        _session: SessionState | None = None,
     ) -> None:
         router = connection._event_router if _router is None else _router
         self._connection = connection
-        self._session = router.session(session_id)
+        self._session = router.session(session_id) if _session is None else _session
         executor = BoundCommandExecutor(
             connection.transport,
             self._session,
@@ -379,10 +385,10 @@ class CdpClient(_CdpEndpoint):
         Chrome reports auto-attached workers and frames on the session that
         enabled auto-attach. That session also receives their detach events.
         """
-        parent_id = self._session.parent_id
-        if parent_id is None:
+        parent = self._session.parent
+        if parent is None:
             return self._connection
-        return self._connection._client_in(self._event_router, parent_id)
+        return self._connection._client_in(self._event_router, parent)
 
     @property
     def is_closed(self) -> bool:
