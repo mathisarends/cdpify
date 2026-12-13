@@ -13,6 +13,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 from websockets.http11 import Request, Response
 
+from cdpify import UNSET
 from cdpify.domains.input import TouchPoint
 from cdpify.error import (
     CDPCommandError,
@@ -381,6 +382,9 @@ async def test_websocket_round_trip_preserves_lone_surrogates(
         (float("nan"), ValueError, "not JSON compliant"),
         (float("inf"), ValueError, "not JSON compliant"),
         ([{"nested": float("-inf")}], ValueError, "not JSON compliant"),
+        (UNSET, TypeError, "UNSET"),
+        ([{"nested": UNSET}], TypeError, "UNSET"),
+        ([None, UNSET], TypeError, "UNSET"),
         (TouchPoint(x=1, y=2, radius_x=3), TypeError, "TouchPoint"),
     ],
 )

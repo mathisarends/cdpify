@@ -114,6 +114,29 @@ async def test_typed_null_and_undefined_remain_distinct(connection) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["json", "orjson"])
+async def test_undefined_cannot_turn_into_zero_in_a_json_array(
+    connection, monkeypatch, backend
+) -> None:
+    monkeypatch.setattr(
+        websocket_module,
+        "orjson",
+        None if backend == "json" else pytest.importorskip("orjson"),
+    )
+    tab = await page(connection)
+    root = await tab.runtime.evaluate(expression="globalThis")
+    missing = await tab.runtime.evaluate(expression="undefined")
+    with pytest.raises(TypeError, match="UNSET"):
+        await tab.runtime.call_function_on(
+            function_declaration="function(x) { globalThis.received = x }",
+            object_id=root.result.object_id,
+            arguments=[CallArgument(value=[missing.result.value])],
+        )
+    result = await tab.runtime.evaluate(expression="typeof globalThis.received")
+    assert result.result.value == "undefined"
+
+
+@pytest.mark.asyncio
 async def test_event_subscription_is_active_before_navigation(connection) -> None:
     tab = await page(connection)
     await tab.page.enable()

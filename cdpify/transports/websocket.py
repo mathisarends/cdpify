@@ -19,6 +19,7 @@ from cdpify.error import CDPCommandError, CDPConnectionError
 from cdpify.event_queue import EventQueue, OverflowPolicy
 from cdpify.executor import with_command_timeout
 from cdpify.transport import EventHandler, TransportEvent
+from cdpify.unset import UNSET
 
 logger = logging.getLogger(__name__)
 
@@ -471,6 +472,8 @@ def _encode_message(message: dict[str, Any]) -> str | bytes:
 
 def _encode_orjson_type(value: object) -> object:
     """Convert the types that orjson supports and the standard library does not."""
+    if value is UNSET:
+        raise TypeError("UNSET is only valid for omitted fields")
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, UUID):

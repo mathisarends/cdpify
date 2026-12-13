@@ -180,6 +180,11 @@ assert encode_cdp(CallArgument(value=None)) == {"value": None}      # JSON null
 assert CallArgument().value is UNSET
 ```
 
+Use `UNSET` directly on a model field to omit it. Inside a JSON array or
+dictionary, or in raw WebSocket parameters, it raises `TypeError`. For example,
+if a script returns `undefined`, check `result.value is UNSET` before including
+that value in a list. Use `None` if you want a JSON `null` in its place.
+
 ## Deprecated commands
 
 Deprecated CDP commands still work but emit a `DeprecationWarning`. Use the
