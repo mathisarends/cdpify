@@ -1,3 +1,0 @@
-include CHANGELOG.md
-include RELEASING.md
-recursive-include docs *.md

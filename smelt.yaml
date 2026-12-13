@@ -1,6 +1,6 @@
 version: 2
 project:
-  root_packages: [cdpify, benchmarks, checks, examples, scripts]
+  root_packages: [cdpify, examples, scripts]
   source_roots: ["."]
   test_roots: [tests]
   exclude:
@@ -56,7 +56,7 @@ architecture:
       modules: [cdpify.generator.schemas]
       third_party: {default: deny, allow: [pydantic]}
     tooling:
-      modules: [benchmarks, checks, examples]
+      modules: [examples, scripts.typecheck_api]
       may_depend_on: [client, runtime]
       # The example scripts import their sibling _chrome module by its script-local name.
       third_party: {default: deny, allow: [_chrome]}

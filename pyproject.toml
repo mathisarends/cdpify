@@ -56,7 +56,7 @@ dev = [
 line-length = 88
 
 [tool.pyright]
-include = ["cdpify", "checks/typecheck_api.py"]
+include = ["cdpify", "scripts/typecheck_api.py"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
 
