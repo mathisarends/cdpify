@@ -46,6 +46,14 @@ Upgrading from 0.7.0? See the
 - `await client.detach()` works for nested sessions, such as auto-attached
   workers and out-of-process frames. It used to send the command on the root
   connection, where Chrome rejects it with `No session with given id`.
+- `disconnect()` no longer waits for the whole `close_timeout_seconds`,
+  10 seconds by default, when events are still arriving
+  ([#42](https://github.com/mathisarends/cdpify/issues/42)).
+- Commands that are waiting when the peer closes the connection or a message
+  exceeds `max_frame_size` raise a `CDPConnectionError` with the close code and
+  reason instead of `Disconnected`. Its `__cause__` is the error from
+  `websockets`, and every command raises its own instance
+  ([#46](https://github.com/mathisarends/cdpify/issues/46)).
 
 ## [0.7.0] - 2026-12-12
 
