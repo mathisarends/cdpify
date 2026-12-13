@@ -7,6 +7,7 @@ import pytest
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 
+from cdpify.domains.input import TouchPoint
 from cdpify.error import (
     CDPCommandError,
     CDPConnectionError,
@@ -202,7 +203,7 @@ async def test_message_loop_skips_malformed_messages(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("backend", ["json", "orjson"])
-async def test_websocket_response_preserves_lone_surrogates(
+async def test_websocket_round_trip_preserves_lone_surrogates(
     monkeypatch: pytest.MonkeyPatch, backend: str
 ) -> None:
     monkeypatch.setattr(
@@ -210,19 +211,62 @@ async def test_websocket_response_preserves_lone_surrogates(
         "orjson",
         None if backend == "json" else pytest.importorskip("orjson"),
     )
-    value = chr(0xD800)
+    params = {"value": chr(0xD800)}
 
-    async def respond(socket: ServerConnection) -> None:
+    async def echo(socket: ServerConnection) -> None:
         command = json.loads(await socket.recv())
-        await socket.send(json.dumps({"id": command["id"], "result": {"value": value}}))
+        await socket.send(
+            json.dumps({"id": command["id"], "result": command["params"]})
+        )
         await socket.wait_closed()
 
-    async with serve(respond, "127.0.0.1", 0) as server:
+    async with serve(echo, "127.0.0.1", 0) as server:
         port = server.sockets[0].getsockname()[1]
         async with WebSocketTransport(f"ws://127.0.0.1:{port}") as transport:
-            assert await transport.execute("Runtime.evaluate", timeout_seconds=2.0) == {
-                "value": value
-            }
+            result = await transport.execute(
+                "Runtime.callFunctionOn", params, timeout_seconds=2.0
+            )
+            assert result == params
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["json", "orjson"])
+@pytest.mark.parametrize(
+    ("value", "error_type", "message"),
+    [
+        (float("nan"), ValueError, "not JSON compliant"),
+        (float("inf"), ValueError, "not JSON compliant"),
+        ([{"nested": float("-inf")}], ValueError, "not JSON compliant"),
+        (TouchPoint(x=1, y=2, radius_x=3), TypeError, "TouchPoint"),
+    ],
+)
+async def test_unsupported_parameter_is_rejected_before_sending(
+    monkeypatch: pytest.MonkeyPatch,
+    socket: _FakeWebSocket,
+    backend: str,
+    value: object,
+    error_type: type[Exception],
+    message: str,
+) -> None:
+    monkeypatch.setattr(
+        websocket_module,
+        "orjson",
+        None if backend == "json" else pytest.importorskip("orjson"),
+    )
+    async with WebSocketTransport("ws://example") as transport:
+        with pytest.raises(error_type, match=message):
+            await transport.execute(
+                "Test.command", {"value": value}, timeout_seconds=1.0
+            )
+        assert socket.sent.empty()
+
+        params = {"value": None, "text": "null", "number": 1.5}
+        command = asyncio.create_task(transport.execute("Test.command", params))
+        payload, _ = await asyncio.wait_for(socket.sent.get(), timeout=1.0)
+        request = json.loads(payload)
+        assert request["params"] == params
+        socket.receive({"id": request["id"], "result": {"ok": True}})
+        assert await asyncio.wait_for(command, timeout=1.0) == {"ok": True}
 
 
 @pytest.mark.asyncio

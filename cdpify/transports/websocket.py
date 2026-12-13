@@ -295,7 +295,7 @@ class WebSocketTransport:
         if connection is None:
             raise CDPConnectionError("Not connected")
         logger.debug("-> #%s: %s", message_id, method)
-        payload = orjson.dumps(message) if orjson is not None else json.dumps(message)
+        payload = _encode_message(message)
         try:
             await connection.send(payload, text=True)
         except websockets.exceptions.ConnectionClosed as error:
@@ -339,3 +339,22 @@ def _create_pending_request(
     future = asyncio.get_running_loop().create_future()
     pending_requests[message_id] = future
     return future
+
+
+def _encode_message(message: dict[str, Any]) -> str | bytes:
+    """Encode with the same result or error whether or not orjson is installed.
+
+    The standard library decides wherever orjson would behave differently:
+    it accepts lone UTF-16 surrogates and rejects dataclasses, NaN and infinity.
+    """
+    if orjson is not None:
+        try:
+            payload = orjson.dumps(message, option=orjson.OPT_PASSTHROUGH_DATACLASS)
+        except TypeError:
+            pass
+        else:
+            # orjson writes NaN and infinity as null. Finding the text is far
+            # cheaper than checking every parameter of every command.
+            if b"null" not in payload:
+                return payload
+    return json.dumps(message, allow_nan=False)

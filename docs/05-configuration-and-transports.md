@@ -54,6 +54,11 @@ With the `orjson` extra installed, the WebSocket transport uses `orjson` for
 encoding and decoding automatically, and falls back to the standard library
 otherwise. Outgoing messages stay text frames either way.
 
+With both backends, NaN and infinity raise `ValueError` before anything is
+sent, because JSON cannot represent them. Raw `execute()` parameters must be in
+wire format. Generated models raise `TypeError` there, so convert them with
+[`encode_cdp()`](04-timeouts-and-errors.md#decoding-raw-payloads) first.
+
 ```bash
 pip install "cdpify[websocket,orjson]"
 ```
