@@ -31,5 +31,4 @@ navigation, request blocking and mocking, and multi-tab crawling.
 
 ## Contributing
 
-- [Development](development.md): setup, tests, code generation, benchmarks.
-- [Releasing](../RELEASING.md): the release checklist.
+- [Development](development.md): setup, tests, code generation.

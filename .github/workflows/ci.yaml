@@ -52,8 +52,6 @@ jobs:
         run: uv run --python 3.14 --extra orjson pyright
       - name: Check generated code against bundled specs
         run: uv run --python 3.14 --extra orjson python scripts/check_generated.py
-      - name: Benchmark smoke run
-        run: uv run --python 3.14 --extra orjson python benchmarks/runtime.py --iterations 1000 --samples 3
       - name: Set up Chrome
         id: chrome
         uses: browser-actions/setup-chrome@v2

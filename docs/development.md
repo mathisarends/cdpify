@@ -16,8 +16,7 @@ cdpify/
   domains/                   GENERATED: one package per CDP domain
 specs/                       bundled CDP specification (JSON)
 scripts/check_generated.py   regenerate / check for drift
-benchmarks/runtime.py        microbenchmarks
-checks/typecheck_api.py      public API sample checked by Pyright
+scripts/typecheck_api.py     public API sample checked by Pyright
 examples/                    runnable example scripts
 tests/                       unit tests; tests/integration needs Chrome
 ```
@@ -110,23 +109,3 @@ Selected domains may reference types from other domains.
 
 A scheduled workflow refreshes the upstream specification weekly and opens a
 pull request when the generated code changes.
-
-## Benchmarks
-
-```bash
-uv run python benchmarks/runtime.py
-uv run --extra orjson python benchmarks/runtime.py \
-  --page-url ws://localhost:9222/devtools/page/...
-```
-
-The output is JSON with environment metadata and timings for encoding,
-decoding, typed calls and event dispatch at several listener counts. With
-`--page-url`, it adds real round trips for small messages and a 1 MiB
-payload, including p50 and p95 latency. Add `--compression deflate` to compare
-compression; installing or omitting `orjson` selects the JSON backend.
-
-Timings are diagnostic and are not used as CI pass/fail thresholds.
-
-## Releasing
-
-See [RELEASING.md](../RELEASING.md).
