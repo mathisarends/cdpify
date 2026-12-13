@@ -1,11 +1,14 @@
 import asyncio
 import gc
 import json
+import traceback
+from http import HTTPStatus
 from unittest.mock import AsyncMock
 
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
+from websockets.http11 import Request, Response
 
 from cdpify.error import (
     CDPCommandError,
@@ -166,6 +169,139 @@ async def test_client_forwards_explicit_connection_options(monkeypatch) -> None:
         close_timeout=3,
     )
     await client.disconnect()
+
+
+def _set_environment_proxy(monkeypatch: pytest.MonkeyPatch, port: int) -> None:
+    # websockets prefers WS_PROXY, SOCKS_PROXY and HTTPS_PROXY to HTTP_PROXY.
+    for name in ("no_proxy", "ws_proxy", "socks_proxy", "https_proxy"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.upper(), raising=False)
+    for name in ("http_proxy", "HTTP_PROXY"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{port}")
+
+
+@pytest.mark.asyncio
+async def test_proxy_from_environment_is_used_for_remote_hosts_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    proxy_requests = []
+
+    async def reject(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        proxy_requests.append(await reader.readline())
+        writer.write(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
+        writer.close()
+
+    async with (
+        await asyncio.start_server(reject, "127.0.0.1", 0) as proxy,
+        serve(ServerConnection.wait_closed, "127.0.0.1", 0) as browser,
+    ):
+        _set_environment_proxy(monkeypatch, proxy.sockets[0].getsockname()[1])
+        port = browser.sockets[0].getsockname()[1]
+        async with WebSocketTransport(f"ws://127.0.0.1:{port}") as transport:
+            assert transport.is_connected
+        with pytest.raises(CDPConnectionError, match="502"):
+            await WebSocketTransport("ws://browser.example").connect()
+
+    assert proxy_requests == [b"CONNECT browser.example:80 HTTP/1.1\r\n"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("host", "is_loopback"),
+    [
+        ("localhost", True),
+        ("LOCALHOST", True),
+        ("browser.localhost", True),
+        ("127.0.0.1", True),
+        ("127.1.2.3", True),
+        ("[::1]", True),
+        ("localhost.example", False),
+        ("192.168.0.2", False),
+        ("[2001:db8::1]", False),
+    ],
+)
+async def test_only_loopback_hosts_override_the_proxy_default(
+    monkeypatch: pytest.MonkeyPatch, host: str, is_loopback: bool
+) -> None:
+    _set_environment_proxy(monkeypatch, 9)
+    dial = AsyncMock(return_value=_ScriptedWebSocket([]))
+    monkeypatch.setattr(websocket_module, "connect", dial)
+
+    async with WebSocketTransport(f"ws://{host}:9222/devtools/browser/id"):
+        dial.assert_awaited_once()
+
+    proxy = dial.await_args.kwargs.get("proxy", "websockets default")
+    assert proxy == (None if is_loopback else "websockets default")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("url", "endpoint"),
+    [
+        ("wss://host.example/?apiKey=s3cret", "wss://host.example"),
+        ("wss://host.example:8443/s3cret/cdp", "wss://host.example:8443"),
+        ("wss://user:s3cret@host.example/", "wss://host.example"),
+        ("ws://[::1]:9222/s3cret", "ws://[::1]:9222"),
+    ],
+)
+async def test_connection_log_names_only_the_endpoint(
+    socket: _FakeWebSocket, caplog: pytest.LogCaptureFixture, url: str, endpoint: str
+) -> None:
+    with caplog.at_level("DEBUG", logger="cdpify"):
+        async with WebSocketTransport(url) as transport:
+            assert transport.url == url
+
+    assert f"Connecting to {endpoint}" in caplog.messages
+    assert "s3cret" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("url", "detail"),
+    [
+        ("http://host.example:9222/?apiKey=s3cret", "http://host.example:9222 ("),
+        ("https://user:s3cret@host.example/s3cret", "https://host.example ("),
+        ("wss://s3cret@host.example", "username provided without password"),
+        ("wss://host.example/#s3cret", "fragment identifier"),
+        ("wss:///s3cret", "hostname isn't provided"),
+        ("user:s3cret@host.example", "<invalid URL>"),
+        ("wss://user:s3cret/", "malformed host or port"),
+        ("wss://[s3cret/", "malformed host or port"),
+    ],
+)
+async def test_invalid_url_is_rejected_without_exposing_it(
+    caplog: pytest.LogCaptureFixture, url: str, detail: str
+) -> None:
+    with caplog.at_level("DEBUG", logger="cdpify"):
+        with pytest.raises(CDPConnectionError, match="ws:// or wss:// URL") as error:
+            await WebSocketTransport(url).connect()
+
+    assert detail in str(error.value)
+    assert error.value.__context__ is None
+    assert "s3cret" not in "".join(traceback.format_exception(error.value))
+    assert "s3cret" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "target", ["https://host.example", "ws://host.example:s3cret", "ws://[s3cret]"]
+)
+async def test_rejected_redirect_does_not_expose_its_target(target: str) -> None:
+    async def redirect(connection: ServerConnection, request: Request) -> Response:
+        response = connection.respond(HTTPStatus.FOUND, "")
+        response.headers["Location"] = f"{target}{request.path}"
+        return response
+
+    async with serve(
+        ServerConnection.wait_closed, "127.0.0.1", 0, process_request=redirect
+    ) as server:
+        url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}/?apiKey=s3cret"
+        with pytest.raises(CDPConnectionError, match="redirect") as error:
+            await WebSocketTransport(url).connect()
+
+    assert "s3cret" not in "".join(traceback.format_exception(error.value))
 
 
 @pytest.mark.asyncio
