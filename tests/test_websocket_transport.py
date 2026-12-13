@@ -502,6 +502,91 @@ async def test_bounded_transport_drains_latest_events_on_disconnect(
 
 
 @pytest.mark.asyncio
+async def test_reader_started_before_connect_receives_first_stream(
+    socket: _FakeWebSocket,
+) -> None:
+    transport = WebSocketTransport("ws://example")
+    stream = transport.events()
+    reader = asyncio.create_task(anext(stream))
+    await asyncio.sleep(0)
+    async with transport:
+        socket.receive({"method": "Test.first"})
+        first = await asyncio.wait_for(reader, timeout=1)
+        assert first.method == "Test.first"
+    assert await asyncio.wait_for(anext(stream, None), timeout=1) is None
+
+
+@pytest.mark.asyncio
+async def test_failed_connect_releases_early_reader_and_retry_uses_fresh_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    socket = _FakeWebSocket()
+    connect = AsyncMock(side_effect=[OSError("connection refused"), socket])
+    monkeypatch.setattr(websocket_module, "connect", connect)
+    transport = WebSocketTransport("ws://example")
+    reader = asyncio.create_task(anext(transport.events(), None))
+    await asyncio.sleep(0)
+    with pytest.raises(CDPConnectionError, match="connection refused"):
+        await transport.connect()
+    assert await asyncio.wait_for(reader, timeout=1) is None
+    async with transport:
+        socket.receive({"method": "Test.retry"})
+        event = await asyncio.wait_for(anext(transport.events()), timeout=1)
+        assert event.method == "Test.retry"
+
+
+@pytest.mark.asyncio
+async def test_cancelling_first_connect_ends_waiting_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started = asyncio.Event()
+
+    async def dial(*args, **kwargs):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(websocket_module, "connect", dial)
+    transport = WebSocketTransport("ws://example")
+    async with asyncio.timeout(2):
+        reader = asyncio.create_task(anext(transport.events(), None))
+        opening = asyncio.create_task(transport.connect())
+        await started.wait()
+        opening.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await opening
+        assert await reader is None
+
+
+@pytest.mark.asyncio
+async def test_selecting_callback_delivery_releases_waiting_reader() -> None:
+    transport = WebSocketTransport("ws://example")
+    reader = asyncio.create_task(anext(transport.events(), None))
+    await asyncio.sleep(0)
+    transport.set_event_handler(AsyncMock())
+    assert await asyncio.wait_for(reader, timeout=1) is None
+
+
+@pytest.mark.asyncio
+async def test_unread_iterator_stays_bound_to_original_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = _ScriptedWebSocket(['{"method":"Test.first"}'])
+    second = _ScriptedWebSocket(['{"method":"Test.second"}'])
+    monkeypatch.setattr(
+        websocket_module, "connect", AsyncMock(side_effect=[first, second])
+    )
+    transport = WebSocketTransport("ws://example")
+    async with asyncio.timeout(2):
+        async with transport:
+            original = transport.events()
+            await first.exhausted.wait()
+        async with transport:
+            await second.exhausted.wait()
+            assert [e.method async for e in original] == ["Test.first"]
+            assert [e.method async for e in transport.events()] == ["Test.second"]
+
+
+@pytest.mark.asyncio
 async def test_disconnect_wakes_transport_reader() -> None:
     transport = WebSocketTransport("ws://example", max_queue_size=1)
     reader = asyncio.create_task(anext(transport.events(), None))
