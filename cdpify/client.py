@@ -178,7 +178,8 @@ class CdpConnection(_CdpEndpoint):
             if self.is_connected:
                 raise CDPConnectionError("Already connected")
             if self._disconnect_task is not None:
-                await asyncio.shield(self._disconnect_task)
+                # An error from closing belongs to the callers of disconnect().
+                await asyncio.wait([self._disconnect_task])
             self._disconnect_task = None
             if self._event_router.is_closed:
                 self._event_router = self._new_router()
@@ -200,12 +201,19 @@ class CdpConnection(_CdpEndpoint):
                 self._event_loop_task = asyncio.create_task(self._run_event_loop())
 
     async def disconnect(self) -> None:
-        """Close once; cancellation of a waiter does not interrupt cleanup."""
+        """Close once; cancellation of a waiter does not interrupt cleanup.
+
+        If the transport fails and stays connected, the next call tries again.
+        """
         async with self._connection_lock:
-            if self._disconnect_task is None:
-                self._disconnect_task = asyncio.create_task(self._disconnect())
             task = self._disconnect_task
-        await asyncio.shield(task)
+            if task is None or (task.done() and self.is_connected):
+                task = asyncio.create_task(self._disconnect())
+                task.add_done_callback(_observe_disconnect)
+                self._disconnect_task = task
+        # Cancelling a waiter must leave the shared task running.
+        await asyncio.wait([task])
+        task.result()
 
     async def attach(self, target_id: str) -> CdpClient:
         """Create a new flat session for a target without changing tab focus."""
@@ -291,7 +299,9 @@ class CdpConnection(_CdpEndpoint):
             await self._transport.disconnect()
         finally:
             self._event_router.close()
-            if isinstance(self._transport, CallbackTransport):
+            # Transports reject a new handler while connected. After a failed
+            # close, that would hide the original error.
+            if isinstance(self._transport, CallbackTransport) and not self.is_connected:
                 self._transport.set_event_handler(None)
 
     async def _run_event_loop(self) -> None:
@@ -394,6 +404,13 @@ class CdpClient(_CdpEndpoint):
         await parent.target.detach_from_target(session_id=self.session_id)
         # Some transports deliver the reply before Target.detachedFromTarget.
         self._event_router.close_session(self.session_id)
+
+
+def _observe_disconnect(task: asyncio.Task[None]) -> None:
+    # All waiters may have cancelled. Observing the error here still lets
+    # every remaining waiter receive it through task.result().
+    if not task.cancelled():
+        task.exception()
 
 
 def _resolve_transport(

@@ -1,4 +1,5 @@
 import asyncio
+import gc
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
@@ -6,7 +7,8 @@ from typing import Any, ClassVar
 import pytest
 
 from cdpify.client import CdpConnection
-from cdpify.transport import TransportEvent
+from cdpify.error import CDPConnectionError
+from cdpify.transport import EventHandler, TransportEvent
 
 
 class _FakeTransport:
@@ -176,6 +178,114 @@ async def test_connect_and_disconnect_manage_transport() -> None:
 
     await client.disconnect()
     assert client.is_connected is False
+
+
+class _FailingTransport(_FakeTransport):
+    """Fail the first disconnect() and optionally keep the connection open."""
+
+    def __init__(self, *, stays_open: bool) -> None:
+        super().__init__()
+        self.stays_open = stays_open
+        self.disconnects = 0
+        self.closing = asyncio.Event()
+        self.finish_close = asyncio.Event()
+
+    async def disconnect(self) -> None:
+        self.disconnects += 1
+        self.closing.set()
+        await self.finish_close.wait()
+        if self.disconnects == 1:
+            self.is_connected = self.stays_open
+            raise OSError("close failed")
+        await super().disconnect()
+
+
+class _FailingCallbackTransport(_FailingTransport):
+    def set_event_handler(self, handler: EventHandler | None) -> None:
+        if self.is_connected:
+            raise CDPConnectionError("Set the event handler before connecting")
+        self.handler = handler
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stays_open", [False, True])
+@pytest.mark.parametrize(
+    "transport_type", [_FailingTransport, _FailingCallbackTransport]
+)
+async def test_connection_is_reusable_after_transport_fails_to_disconnect(
+    transport_type: type[_FailingTransport], stays_open: bool
+) -> None:
+    transport = transport_type(stays_open=stays_open)
+    transport.finish_close.set()
+    connection = CdpConnection(transport=transport)
+    async with asyncio.timeout(5):
+        await connection.connect()
+
+        with pytest.raises(OSError, match="close failed"):
+            await connection.disconnect()
+        if stays_open:
+            with pytest.raises(CDPConnectionError, match="Already connected"):
+                await connection.connect()
+            await connection.disconnect()
+        assert not connection.is_connected
+
+        await connection.connect()
+        assert connection.is_connected
+        await connection.disconnect()
+
+    assert transport.disconnects == (3 if stays_open else 2)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_disconnects_share_one_failing_cleanup() -> None:
+    transport = _FailingTransport(stays_open=False)
+    connection = CdpConnection(transport=transport)
+    async with asyncio.timeout(5):
+        await connection.connect()
+        cancelled, first, second = (
+            asyncio.create_task(connection.disconnect()) for _ in range(3)
+        )
+        await transport.closing.wait()
+        cancelled.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await cancelled
+        assert not first.done()
+        transport.finish_close.set()
+
+        for waiter in (first, second):
+            with pytest.raises(OSError, match="close failed"):
+                await waiter
+
+    assert transport.disconnects == 1
+
+
+@pytest.mark.asyncio
+async def test_failed_cleanup_after_sole_waiter_cancels() -> None:
+    transport = _FailingTransport(stays_open=False)
+    connection = CdpConnection(transport=transport)
+    loop = asyncio.get_running_loop()
+    previous = loop.get_exception_handler()
+    errors = []
+    loop.set_exception_handler(lambda loop, context: errors.append(context))
+    try:
+        async with asyncio.timeout(5):
+            await connection.connect()
+            waiter = asyncio.create_task(connection.disconnect())
+            await transport.closing.wait()
+            waiter.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await waiter
+            transport.finish_close.set()
+            await asyncio.sleep(0)
+            await connection.connect()
+            await connection.disconnect()
+        del waiter
+        await asyncio.sleep(0)
+        gc.collect()
+        assert transport.disconnects == 2
+        assert errors == []
+    finally:
+        loop.set_exception_handler(previous)
 
 
 @pytest.mark.asyncio
