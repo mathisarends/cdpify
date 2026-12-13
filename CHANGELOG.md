@@ -34,6 +34,10 @@ Upgrading from 0.7.0? See the
 
 ### Fixed
 
+- A `CdpConnection` can be used again after a custom transport fails in
+  `disconnect()`. `connect()` no longer raises the old error. If the transport
+  is still connected, calling `disconnect()` again reaches it
+  ([#47](https://github.com/mathisarends/cdpify/issues/47)).
 - `await client.detach()` works for nested sessions, such as auto-attached
   workers and out-of-process frames. It used to send the command on the root
   connection, where Chrome rejects it with `No session with given id`.

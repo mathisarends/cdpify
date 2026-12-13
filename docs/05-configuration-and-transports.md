@@ -158,7 +158,9 @@ The contract:
 - `events()` yields a `TransportEvent(method, params, session_id)` for every
   incoming event until the connection closes. `CdpConnection` is its only
   consumer.
-- `disconnect()` releases outstanding requests and ends the event stream.
+- `disconnect()` releases outstanding requests and ends the event stream. If it
+  raises, the caller of `connection.disconnect()` gets that error. While
+  `is_connected` stays true, calling `connection.disconnect()` again retries.
 
 ### Callback delivery
 
