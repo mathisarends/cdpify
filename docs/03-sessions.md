@@ -151,6 +151,9 @@ async def forget_when_closed(tab: CdpClient, tabs: dict[str, CdpClient]) -> None
 
 A session also counts as closed once its connection ends.
 
+`await tab.detach()` does nothing if the session has already ended, so you can
+call it in a `finally` block even if the code above it may have closed the tab.
+
 After reconnecting, attach again or bind a session on the new connection.
 Previously cached domain objects still belong to the old connection.
 
