@@ -65,7 +65,7 @@ class WebSocketTransport:
 
     @property
     def is_connected(self) -> bool:
-        return self._ws is not None
+        return self._ws is not None and not self._event_stream_closed
 
     @property
     def dropped_events(self) -> int:
@@ -280,10 +280,13 @@ class WebSocketTransport:
         try:
             if stop_message_loop:
                 await self._stop_message_loop()
+            # Wake pending commands with the close reason first. End their
+            # sessions before any of those callers can reconnect while the
+            # socket is still being drained. connect() waits for this task.
             self._fail_pending_requests(closed)
-            await self._close_websocket()
-        finally:
             await self._finish_event_stream()
+        finally:
+            await self._close_websocket()
 
         logger.info("Disconnected")
 
