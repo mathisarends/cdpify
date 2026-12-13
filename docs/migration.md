@@ -3,7 +3,7 @@
 This page lists the changes you have to make in your code when upgrading. For
 everything else that changed, see the [changelog](../CHANGELOG.md).
 
-## 0.7.0 → unreleased
+## 0.7.0 → 0.8.0
 
 | Area | What to change |
 | --- | --- |
@@ -12,6 +12,7 @@ everything else that changed, see the [changelog](../CHANGELOG.md).
 | Commands on a closing tab | A command that is waiting for its reply when its session ends now raises `CDPSessionClosedError` at once. It used to raise `CDPTimeoutError` after the command deadline. Catch `CDPSessionClosedError`, or its base `CDPConnectionError`, where you handled the timeout. |
 | `for_session()` | An open session has one client, and `for_session()` returns it on every call. Code that relied on getting separate objects for one session ID must not. |
 | Nested sessions | A session that was attached through another one is closed locally as soon as that parent session ends. Replace `parent.target.detach_from_target(session_id=child.session_id)` with `await child.detach()`. |
+| Command parameters | NaN and infinity raise `ValueError`. Generated models in raw `execute()` parameters raise `TypeError`, so pass `encode_cdp(model)`. With `orjson`, both used to be sent in a wrong form. |
 
 Session lookups you keep by hand can go. `received.client` replaces
 `connection.for_session(received.session_id)` together with its special case
