@@ -4,8 +4,11 @@ import itertools
 import json
 import logging
 from collections.abc import AsyncIterator
+from datetime import date, time
+from enum import Enum
 from typing import Any, Literal, Self
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import websockets
 from websockets.asyncio.client import ClientConnection, connect
@@ -446,11 +449,16 @@ def _encode_message(message: dict[str, Any]) -> str | bytes:
     """Encode with the same result or error whether or not orjson is installed.
 
     The standard library decides wherever orjson would behave differently:
-    it accepts lone UTF-16 surrogates and rejects dataclasses, NaN and infinity.
+    it accepts lone UTF-16 surrogates, rejects dataclasses, NaN and infinity,
+    and keeps the seconds of a UTC offset, which orjson rounds to minutes.
     """
     if orjson is not None:
         try:
-            payload = orjson.dumps(message, option=orjson.OPT_PASSTHROUGH_DATACLASS)
+            payload = orjson.dumps(
+                message,
+                option=orjson.OPT_PASSTHROUGH_DATACLASS
+                | orjson.OPT_PASSTHROUGH_DATETIME,
+            )
         except TypeError:
             pass
         else:
@@ -458,4 +466,15 @@ def _encode_message(message: dict[str, Any]) -> str | bytes:
             # cheaper than checking every parameter of every command.
             if b"null" not in payload:
                 return payload
-    return json.dumps(message, allow_nan=False)
+    return json.dumps(message, allow_nan=False, default=_encode_orjson_type)
+
+
+def _encode_orjson_type(value: object) -> object:
+    """Convert the types that orjson supports and the standard library does not."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, (date, time)):
+        return value.isoformat()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")

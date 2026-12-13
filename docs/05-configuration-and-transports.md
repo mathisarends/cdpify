@@ -66,6 +66,11 @@ sent, because JSON cannot represent them. Raw `execute()` parameters must be in
 wire format. Generated models raise `TypeError` there, so convert them with
 [`encode_cdp()`](04-timeouts-and-errors.md#decoding-raw-payloads) first.
 
+Both backends send enum members as their value, `UUID` objects as strings, and
+`datetime`, `date` and `time` objects as ISO 8601 strings. CDP fields that hold
+a time, such as `expires` on a cookie, expect a number. Pass
+`moment.timestamp()` there.
+
 ```bash
 pip install "cdpify[websocket,orjson]"
 ```

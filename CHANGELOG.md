@@ -29,6 +29,8 @@ Upgrading from 0.7.0? See the
 
 ### Added
 
+- Command parameters can contain `Enum`, `UUID`, `datetime`, `date` and `time`
+  values without `orjson` too. They used to raise `TypeError` there.
 - All cdpify errors can be copied and pickled with their fields and notes. A
   `CDPCommandError` raised in a `ProcessPoolExecutor` used to break the pool
   ([#48](https://github.com/mathisarends/cdpify/issues/48)).
