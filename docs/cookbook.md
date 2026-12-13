@@ -31,14 +31,14 @@ from cdpify import CdpConnection
 
 def page_url() -> str:
     """WebSocket URL of the first open tab."""
-    with urlopen("http://localhost:9222/json") as response:
+    with urlopen("http://127.0.0.1:9222/json") as response:
         targets = json.load(response)
     return next(t["webSocketDebuggerUrl"] for t in targets if t["type"] == "page")
 
 
 def browser_url() -> str:
     """WebSocket URL of the browser itself, for multi-target work."""
-    with urlopen("http://localhost:9222/json/version") as response:
+    with urlopen("http://127.0.0.1:9222/json/version") as response:
         return json.load(response)["webSocketDebuggerUrl"]
 
 

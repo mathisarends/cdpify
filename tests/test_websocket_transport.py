@@ -1,10 +1,12 @@
 import asyncio
 import gc
 import json
+import socket as socket_module
 import traceback
 from datetime import date, datetime, time, timedelta, timezone
 from enum import Enum
 from http import HTTPStatus
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -244,6 +246,57 @@ async def test_only_loopback_hosts_override_the_proxy_default(
 
     proxy = dial.await_args.kwargs.get("proxy", "websockets default")
     assert proxy == (None if is_loopback else "websockets default")
+
+
+@pytest.mark.asyncio
+async def test_localhost_does_not_wait_for_an_address_that_never_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loop = asyncio.get_running_loop()
+    connect_socket = loop.sock_connect
+
+    async def resolve(host: str, port: int, **_: object) -> list[tuple[object, ...]]:
+        assert host == "localhost"
+        return [
+            (socket_module.AF_INET, socket_module.SOCK_STREAM, 0, "", (address, port))
+            for address in ("127.0.0.2", "127.0.0.1")
+        ]
+
+    async def ignore_first_address(
+        sock: socket_module.socket, address: tuple[str, int]
+    ) -> None:
+        if address[0] == "127.0.0.2":
+            await asyncio.Event().wait()
+        await connect_socket(sock, address)
+
+    async with serve(ServerConnection.wait_closed, "127.0.0.1", 0) as browser:
+        port = browser.sockets[0].getsockname()[1]
+        monkeypatch.setattr(loop, "getaddrinfo", resolve)
+        monkeypatch.setattr(loop, "sock_connect", ignore_first_address)
+        async with WebSocketTransport(
+            f"ws://localhost:{port}", open_timeout_seconds=5
+        ) as transport:
+            assert transport.is_connected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_uvloop", [False, True])
+async def test_only_asyncio_loops_receive_the_address_delay(
+    monkeypatch: pytest.MonkeyPatch, is_uvloop: bool
+) -> None:
+    dial = AsyncMock(return_value=_ScriptedWebSocket([]))
+    monkeypatch.setattr(websocket_module, "connect", dial)
+    if is_uvloop:
+        # uvloop implements AbstractEventLoop only and rejects unknown options.
+        uvloop_asyncio = SimpleNamespace(
+            **vars(asyncio) | {"get_running_loop": asyncio.AbstractEventLoop}
+        )
+        monkeypatch.setattr(websocket_module, "asyncio", uvloop_asyncio)
+
+    async with WebSocketTransport("ws://localhost:9222/devtools/browser/id"):
+        dial.assert_awaited_once()
+
+    assert ("happy_eyeballs_delay" in dial.await_args.kwargs) is not is_uvloop
 
 
 @pytest.mark.asyncio
