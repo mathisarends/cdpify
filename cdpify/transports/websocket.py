@@ -110,7 +110,7 @@ class WebSocketTransport:
     async def disconnect(self) -> None:
         """Wait for shared cleanup, even if another caller or the peer started it."""
         async with self._connection_lock:
-            task = self._start_shutdown(stop_message_loop=True)
+            task = self._start_shutdown()
         await asyncio.shield(task)
 
     async def execute(
@@ -168,6 +168,7 @@ class WebSocketTransport:
         if connection is None:
             return
 
+        closed: websockets.exceptions.ConnectionClosed | None = None
         try:
             while True:
                 raw_message = await connection.recv(decode=False)
@@ -180,8 +181,9 @@ class WebSocketTransport:
                     logger.exception(
                         "Dropping malformed CDP message: %.200r", raw_message
                     )
-        except websockets.exceptions.ConnectionClosed:
-            logger.info("Connection closed")
+        except websockets.exceptions.ConnectionClosed as error:
+            logger.info("Connection closed: %s", error)
+            closed = error
         except asyncio.CancelledError:
             logger.debug("Message loop cancelled")
             raise
@@ -192,7 +194,9 @@ class WebSocketTransport:
             if not self._is_shutting_down:
                 # This receive loop is already ending: cleanup must not cancel
                 # or wait for it while it waits for cleanup in turn.
-                await asyncio.shield(self._start_shutdown(stop_message_loop=False))
+                await asyncio.shield(
+                    self._start_shutdown(stop_message_loop=False, closed=closed)
+                )
 
     async def _process_message(self, raw: str | bytes) -> None:
         if orjson is None:
@@ -230,21 +234,31 @@ class WebSocketTransport:
         else:
             self._event_queue.push(event)
 
-    def _start_shutdown(self, *, stop_message_loop: bool) -> asyncio.Task[None]:
+    def _start_shutdown(
+        self,
+        *,
+        stop_message_loop: bool = True,
+        closed: websockets.exceptions.ConnectionClosed | None = None,
+    ) -> asyncio.Task[None]:
         if self._shutdown_task is None:
             self._is_shutting_down = True
             self._shutdown_task = asyncio.create_task(
-                self._shutdown(stop_message_loop=stop_message_loop)
+                self._shutdown(stop_message_loop=stop_message_loop, closed=closed)
             )
         return self._shutdown_task
 
-    async def _shutdown(self, *, stop_message_loop: bool) -> None:
+    async def _shutdown(
+        self,
+        *,
+        stop_message_loop: bool,
+        closed: websockets.exceptions.ConnectionClosed | None,
+    ) -> None:
         logger.info("Disconnecting...")
 
         try:
             if stop_message_loop:
                 await self._stop_message_loop()
-            self._cancel_pending_requests()
+            self._fail_pending_requests(closed)
             await self._close_websocket()
         finally:
             await self._finish_event_stream()
@@ -261,22 +275,31 @@ class WebSocketTransport:
                 pass
         self._message_loop_task = None
 
-    def _cancel_pending_requests(self) -> None:
-        error = CDPConnectionError("Disconnected")
+    def _fail_pending_requests(
+        self, closed: websockets.exceptions.ConnectionClosed | None
+    ) -> None:
         for future in self._pending_requests.values():
             if not future.done():
-                future.set_exception(error)
+                # Every waiting task raises its own error with its own traceback.
+                future.set_exception(_connection_lost_error(closed))
         self._pending_requests.clear()
 
     async def _close_websocket(self) -> None:
-        if self._ws:
-            try:
-                await self._ws.close()
-            except Exception as error:
-                # A failing socket close must still release local resources.
-                logger.debug("Websocket close error: %s", error)
-            finally:
-                self._ws = None
+        connection = self._ws
+        if connection is None:
+            return
+        # Unread events fill the receive buffer and would hold back the peer's
+        # Close frame until the close timeout expires.
+        reader = asyncio.create_task(_discard_incoming(connection))
+        try:
+            await connection.close()
+        except Exception as error:
+            # A failing socket close must still release local resources.
+            logger.debug("Websocket close error: %s", error)
+        finally:
+            self._ws = None
+            reader.cancel()
+            await asyncio.wait([reader])
 
     async def _finish_event_stream(self) -> None:
         if not self._event_stream_closed:
@@ -330,6 +353,27 @@ def _build_message(
     if session_id:
         message["sessionId"] = session_id
     return message
+
+
+def _connection_lost_error(
+    closed: websockets.exceptions.ConnectionClosed | None,
+) -> CDPConnectionError:
+    """Pass on why the socket closed, unless our own disconnect() closed it."""
+    if closed is None:
+        return CDPConnectionError("Disconnected")
+    error = CDPConnectionError(f"Connection closed: {closed}")
+    error.__cause__ = closed
+    return error
+
+
+async def _discard_incoming(connection: ClientConnection) -> None:
+    try:
+        while True:
+            await connection.recv(decode=False)
+    except Exception as error:
+        # Usually ConnectionClosed. Reading only speeds up the closing handshake,
+        # so no failure here may interrupt it.
+        logger.debug("Stopped discarding messages: %s", error)
 
 
 def _create_pending_request(

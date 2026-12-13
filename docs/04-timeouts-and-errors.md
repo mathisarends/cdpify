@@ -80,6 +80,22 @@ All library errors derive from `CDPError` and are importable from `cdpify` or
 | `CDPEventOverflowError` | An event buffer overflowed under `overflow="error"`. Has `max_queue_size` and `dropped_events`. |
 | `CDPDecodeError` | A response or event lacks fields its model requires. Has `model_type`, `missing_fields` and `path`. |
 
+### Lost connections
+
+Commands that are waiting when the WebSocket closes raise `CDPConnectionError`.
+Its message contains the close code and reason, and `__cause__` is the
+`ConnectionClosed` error from `websockets`:
+
+```text
+Connection closed: received 1011 (internal error) browser crashed; ...
+Connection closed: sent 1009 (message too big) frame with 5033 bytes exceeds limit of 1000 bytes; ...
+```
+
+Code 1009 means that a reply or event was larger than
+[`max_frame_size`](05-configuration-and-transports.md#connection-options).
+Commands interrupted by your own `disconnect()` raise `Disconnected` without a
+cause.
+
 ### Handling command errors
 
 ```python
