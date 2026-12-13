@@ -45,8 +45,11 @@ Chrome lists its debuggable targets over HTTP:
 
 | Endpoint | Returns |
 | --- | --- |
-| `http://localhost:9222/json` | One entry per target (tabs, workers, …), each with a `webSocketDebuggerUrl` |
-| `http://localhost:9222/json/version` | Browser info, including the browser-level `webSocketDebuggerUrl` |
+| `http://127.0.0.1:9222/json` | One entry per target (tabs, workers, …), each with a `webSocketDebuggerUrl` |
+| `http://127.0.0.1:9222/json/version` | Browser info, including the browser-level `webSocketDebuggerUrl` |
+
+Use `127.0.0.1`, not `localhost`. Chrome listens on the IPv4 address only, and
+Windows tries IPv6 first for `localhost`, which adds two seconds to each request.
 
 - Connect to a **page URL** to control a single tab directly.
 - Connect to the **browser URL** to manage many targets through
@@ -58,7 +61,7 @@ from urllib.request import urlopen
 
 
 def find_page_websocket_url() -> str:
-    with urlopen("http://localhost:9222/json", timeout=5) as response:
+    with urlopen("http://127.0.0.1:9222/json", timeout=5) as response:
         return next(
             target["webSocketDebuggerUrl"]
             for target in json.load(response)

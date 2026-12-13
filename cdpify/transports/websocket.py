@@ -28,6 +28,9 @@ try:
 except ModuleNotFoundError:
     orjson = None
 
+# The delay RFC 8305 recommends between connection attempts.
+_NEXT_ADDRESS_DELAY_SECONDS = 0.25
+
 
 class WebSocketTransport:
     def __init__(
@@ -159,11 +162,7 @@ class WebSocketTransport:
     async def _open_websocket(self) -> ClientConnection:
         endpoint = _parse_url(self.url)
         logger.info("Connecting to %s", _redact_url(self.url))
-        # By default, websockets applies the proxy settings of the environment
-        # or system to every host, including a browser on this machine.
-        proxy_options: dict[str, Any] = (
-            {"proxy": None} if _is_loopback(endpoint.host) else {}
-        )
+        options = _loopback_options() if _is_loopback(endpoint.host) else {}
         try:
             return await connect(
                 self.url,
@@ -172,7 +171,7 @@ class WebSocketTransport:
                 compression=self._compression,
                 open_timeout=self._open_timeout_seconds,
                 close_timeout=self._close_timeout_seconds,
-                **proxy_options,
+                **options,
             )
         except Exception as error:
             # Parsing a redirect can raise InvalidURI or a plain ValueError
@@ -417,6 +416,18 @@ def _is_loopback(host: str) -> bool:
         return ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
+
+
+def _loopback_options() -> dict[str, Any]:
+    # By default, websockets applies the proxy settings of the environment
+    # or system to every host, including a browser on this machine.
+    options: dict[str, Any] = {"proxy": None}
+    # Chrome listens on 127.0.0.1 only, but localhost can resolve to ::1 first.
+    # Windows takes two seconds to refuse that, so try the next address earlier.
+    # Other event loops, such as uvloop, do not accept this option.
+    if isinstance(asyncio.get_running_loop(), asyncio.BaseEventLoop):
+        options["happy_eyeballs_delay"] = _NEXT_ADDRESS_DELAY_SECONDS
+    return options
 
 
 def _build_message(

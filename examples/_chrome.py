@@ -19,7 +19,7 @@ _PROFILE_DIR = Path(tempfile.gettempdir()) / "cdpify-chrome-profile"
 def get_ws_url(start_url: str = "about:blank") -> str:
     _ensure_chrome_running(start_url=start_url)
 
-    with urlopen(f"http://localhost:{_DEBUG_PORT}/json") as response:
+    with urlopen(f"http://127.0.0.1:{_DEBUG_PORT}/json") as response:
         pages = json.load(response)
 
     if not pages:
@@ -85,7 +85,7 @@ def _find_chrome() -> str:
 
 def _is_debug_port_open() -> bool:
     try:
-        with urlopen(f"http://localhost:{_DEBUG_PORT}/json/version", timeout=1):
+        with urlopen(f"http://127.0.0.1:{_DEBUG_PORT}/json/version", timeout=1):
             return True
     except URLError:
         return False

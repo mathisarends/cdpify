@@ -9,13 +9,13 @@ an attachment to it. Two attachments to the same tab have different session IDs.
 
 ## Connect to the browser
 
-Use the browser-level URL from `http://localhost:9222/json/version`:
+Use the browser-level URL from `http://127.0.0.1:9222/json/version`:
 
 ```python
 import json
 from urllib.request import urlopen
 
-with urlopen("http://localhost:9222/json/version", timeout=5) as response:
+with urlopen("http://127.0.0.1:9222/json/version", timeout=5) as response:
     browser_ws_url = json.load(response)["webSocketDebuggerUrl"]
 ```
 

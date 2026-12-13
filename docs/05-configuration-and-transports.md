@@ -7,7 +7,7 @@ it.
 
 ```python
 connection = CdpConnection(
-    "ws://localhost:9222/devtools/browser/...",
+    "ws://127.0.0.1:9222/devtools/browser/...",
     # Commands and events
     default_timeout_seconds=30.0,       # total budget per command in seconds; None disables
     max_queue_size=0,           # per-listener event buffer; 0 = unlimited
