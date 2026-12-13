@@ -1,12 +1,16 @@
 import asyncio
+import ipaddress
 import itertools
 import json
 import logging
 from collections.abc import AsyncIterator
 from typing import Any, Literal, Self
+from urllib.parse import urlsplit
 
 import websockets
 from websockets.asyncio.client import ClientConnection, connect
+from websockets.exceptions import InvalidStatus, InvalidURI, SecurityError
+from websockets.uri import WebSocketURI, parse_uri
 
 from cdpify.error import CDPCommandError, CDPConnectionError
 from cdpify.event_queue import EventQueue, OverflowPolicy
@@ -85,7 +89,13 @@ class WebSocketTransport:
             if self.is_connected:
                 raise CDPConnectionError("Already connected")
 
-            logger.info("Connecting to %s", self.url)
+            endpoint = _parse_url(self.url)
+            logger.info("Connecting to %s", _redact_url(self.url))
+            # By default, websockets applies the proxy settings of the environment
+            # or system to every host, including a browser on this machine.
+            proxy_options: dict[str, Any] = (
+                {"proxy": None} if _is_loopback(endpoint.host) else {}
+            )
             try:
                 self._ws = await connect(
                     self.url,
@@ -94,8 +104,17 @@ class WebSocketTransport:
                     compression=self._compression,
                     open_timeout=self._open_timeout_seconds,
                     close_timeout=self._close_timeout_seconds,
+                    **proxy_options,
                 )
             except Exception as error:
+                # Parsing a redirect can raise InvalidURI or a plain ValueError
+                # quoting a secret from the target's malformed host or port.
+                if isinstance(error, (InvalidURI, SecurityError)) or isinstance(
+                    error.__context__, InvalidStatus
+                ):
+                    raise CDPConnectionError(
+                        "Connection failed: cannot follow the server's redirect"
+                    ) from None
                 raise CDPConnectionError(f"Connection failed: {error}") from error
 
             self._is_shutting_down = False
@@ -314,6 +333,44 @@ class WebSocketTransport:
             raise CDPCommandError.from_response(method, response["error"])
         logger.debug("<- #%s: OK", message_id)
         return response.get("result", {})
+
+
+def _parse_url(url: str) -> WebSocketURI:
+    """Reject invalid URLs early, because websockets repeats them in its errors."""
+    try:
+        return parse_uri(url)
+    except InvalidURI as error:
+        problem = error.msg
+    except ValueError:
+        # The message from urllib can quote the part it could not parse.
+        problem = "malformed host or port"
+    raise CDPConnectionError(
+        f"Expected a ws:// or wss:// URL, got {_redact_url(url)} ({problem})"
+    )
+
+
+def _redact_url(url: str) -> str:
+    """Keep the scheme, host and port. Any other part can contain an API key."""
+    try:
+        parts = urlsplit(url)
+        port = "" if parts.port is None else f":{parts.port}"
+    except ValueError:
+        return "<invalid URL>"
+    host = parts.hostname
+    if host is None:
+        return "<invalid URL>"
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme}://{host}{port}"
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _build_message(

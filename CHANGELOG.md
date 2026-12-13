@@ -32,6 +32,15 @@ Upgrading from 0.7.0? See the
   `Target.attachedToTarget` for explicit and automatic attachments.
 - `CdpClient.is_closed` and `await CdpClient.wait_closed()`.
 
+### Security
+
+- Connections to `localhost`, `*.localhost` and loopback addresses no longer go
+  through the proxy from `HTTP_PROXY`, `HTTPS_PROXY` or the system settings.
+  Other hosts still use it ([#43](https://github.com/mathisarends/cdpify/issues/43)).
+- Connection logs and errors name only the scheme, host and port of the
+  WebSocket URL. They used to contain the full URL, including any API key
+  ([#45](https://github.com/mathisarends/cdpify/issues/45)).
+
 ### Fixed
 
 - `await client.detach()` works for nested sessions, such as auto-attached

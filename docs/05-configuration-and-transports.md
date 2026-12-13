@@ -48,6 +48,13 @@ more:
 connection = CdpConnection(remote_url, compression="deflate")
 ```
 
+### Proxies
+
+Connections use the proxy from `HTTP_PROXY`, `HTTPS_PROXY` or the system
+settings, so a remote browser stays reachable from a company network.
+`localhost`, names ending in `.localhost` and loopback addresses such as
+`127.0.0.1` and `[::1]` always connect directly.
+
 ### JSON backend
 
 With the `orjson` extra installed, the WebSocket transport uses `orjson` for
@@ -68,6 +75,9 @@ import logging
 
 logging.getLogger("cdpify").setLevel(logging.DEBUG)
 ```
+
+Logs and errors name only the scheme, host and port of the WebSocket URL,
+because hosted browsers often take an API key in the rest of it.
 
 ## Connection lifecycle
 
