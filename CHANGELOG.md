@@ -20,6 +20,12 @@ Upgrading from 0.7.0? See the
   long as the session is open, which is also the client `attach()` returned.
 - Sessions attached through another session are closed locally when that
   parent session ends. Chrome ends them without a notification.
+- Command parameters are encoded the same way with and without `orjson`.
+  Strings with lone UTF-16 surrogates are sent unchanged, NaN and infinity
+  raise `ValueError`, and dataclasses in raw `execute()` parameters raise
+  `TypeError`. With `orjson`, NaN used to become `null` and dataclasses were
+  sent with their Python field names. Convert generated models with
+  `encode_cdp()` ([#44](https://github.com/mathisarends/cdpify/issues/44)).
 
 ### Added
 
