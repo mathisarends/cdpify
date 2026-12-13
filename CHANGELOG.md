@@ -69,6 +69,15 @@ Upgrading from 0.7.0? See the
   reason instead of `Disconnected`. Its `__cause__` is the error from
   `websockets`, and every command raises its own instance
   ([#46](https://github.com/mathisarends/cdpify/issues/46)).
+- With `orjson`, an `UNSET` inside a list or dictionary no longer reaches
+  Chrome as `0`. It raises `TypeError` with both JSON backends. `UNSET` is
+  still valid for omitting a whole field
+  ([#59](https://github.com/mathisarends/cdpify/pull/59)).
+- `WebSocketTransport.events()` can be read before `connect()`. The reader
+  receives the first connection's events and ends if connecting fails. It used
+  to wait forever. Each iterator stays on the connection that was current when
+  `events()` was called, so call it again after a reconnect
+  ([#58](https://github.com/mathisarends/cdpify/pull/58)).
 
 ## [0.7.0] - 2026-12-12
 
