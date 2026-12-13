@@ -67,7 +67,7 @@ architecture:
 
 style:
   imports: {style: relative, max_relative_level: 1}
-  file_naming: {yaml_extension: yaml}
+  file_naming: {yaml_extension: yml}
   type_dispatch: {style: match}
   forbidden_names: [helpers, misc, utils]
   dataclass_options: [frozen, slots]
@@ -144,3 +144,8 @@ rules:
   tests/missing-await-assertion: warning
   tests/independent-case-loop: hint
   tests/nondeterministic-data: warning
+
+ignore:
+  - rule: layout/file-name-convention
+    paths: [.pre-commit-config.yaml]
+    reason: pre-commit only looks for this exact filename.

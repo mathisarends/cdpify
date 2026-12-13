@@ -1,8 +1,8 @@
 # cdpify
 
 [![PyPI version](https://img.shields.io/pypi/v/cdpify?style=for-the-badge&logo=pypi&logoColor=white&color=3776AB)](https://pypi.org/project/cdpify/)
-[![Python 3.12 | 3.13 | 3.14 | 3.15](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://github.com/mathisarends/cdpify/blob/main/.github/workflows/ci.yaml)
-[![CI status](https://img.shields.io/github/actions/workflow/status/mathisarends/cdpify/ci.yaml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mathisarends/cdpify/actions/workflows/ci.yaml)
+[![Python 3.12 | 3.13 | 3.14 | 3.15](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://github.com/mathisarends/cdpify/blob/main/.github/workflows/ci.yml)
+[![CI status](https://img.shields.io/github/actions/workflow/status/mathisarends/cdpify/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/mathisarends/cdpify/actions/workflows/ci.yml)
 
 **A typed, async Python SDK generated from the [Chrome DevTools Protocol specification](https://github.com/ChromeDevTools/devtools-protocol).**
 
