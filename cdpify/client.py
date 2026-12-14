@@ -96,8 +96,8 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
     ) -> EventSubscription[TransportEvent]:
         """Listen to undecoded events in this root/session scope.
 
-        None matches all methods. Values carry the wire method, raw parameter
-        dictionary and session ID. Subscribe before sending a triggering command.
+        None matches all methods. Values carry the wire method, a read-only
+        parameter mapping and the session ID. Subscribe before triggering events.
         The lifetime, overflow and read-only data rules match listen().
         """
         return self._event_router.listen_raw(
@@ -280,7 +280,7 @@ class CdpConnection(_CdpEndpoint):
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[TransportEvent]:
-        """Listen to wire dictionaries from the root and every target session."""
+        """Listen to raw events from the root and every target session."""
         return self._event_router.listen_raw(
             method,
             session_id=None,
