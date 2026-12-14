@@ -6,7 +6,10 @@ from typing import Any, Protocol, runtime_checkable
 @dataclass(frozen=True, slots=True)
 class TransportEvent:
     method: str
-    params: dict[str, Any]  # smelt: ignore[MOD011] -- Original wire payload by API.
+    params: dict[
+        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Public wire dict.
+        str, Any
+    ]
     session_id: str | None = None
 
 

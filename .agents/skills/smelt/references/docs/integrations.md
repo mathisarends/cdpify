@@ -2,15 +2,12 @@
 
 ## Python versions
 
-Smelt runs on Python 3.12 to 3.14 and parses your code with the Python it runs on. Code
-that uses newer syntax (3.14's `except A, B:` or t-strings, 3.13's type parameter defaults)
-needs smelt on that version, e.g. `uvx -p 3.14 --from smelt-cli smelt check`; the syntax error says so when
-`requires-python` or `.python-version` targets a newer Python.
+Smelt runs on Python 3.12 to 3.15. Its native core parses the newest Python grammar
+whichever Python runs smelt, so 3.14's `except A, B:` or t-strings check on 3.12 too.
 
-The installed command uses a native client and reuses a bounded worker for local
-read-only checks. Use `SMELT_DAEMON=0 smelt check` or `python -m smelt check`
-to run directly. A checkout or source distribution requires Rust 1.88+ and a
-platform linker; release wheels include the compiled client.
+The installed command checks in a compiled native core. A checkout or source
+distribution requires Rust 1.98+ and a platform linker; release wheels include
+the compiled core.
 
 
 ## Using Smelt with coding agents
@@ -18,9 +15,10 @@ platform linker; release wheels include the compiled client.
 Add this to your `AGENTS.md` or `CLAUDE.md`:
 
 ```md
-Before implementing, run `smelt context <feature-or-path>` to see what applies.
+Before implementing, run `smelt context <feature-or-path>` to see what applies
+and `smelt context <path> --guide` for the instructions to write the file by.
 After editing, run `smelt check --changed --format concise` and fix new findings.
-Use `smelt explain <code>` when unsure, then run focused tests. Stage the intended
+Use `smelt explain <rule>` when unsure, then run focused tests. Stage the intended
 changes and run `smelt check --staged --fail-on warning` and `prek run --all-files`.
 If a hook changes files or fails, inspect its output,
 fix the cause, and rerun the checks until they pass. Review and stage any hook
@@ -54,7 +52,7 @@ repos:
         name: smelt (new staged findings)
         entry: smelt check --staged --fail-on warning
         language: python
-        additional_dependencies: [smelt-cli==0.14.0]
+        additional_dependencies: [smelt-cli==0.25.0]
         pass_filenames: false
         always_run: true
         require_serial: true
@@ -80,14 +78,28 @@ latency for your project, measure a full check after an API edit as well as an
 identical retry. The [full-policy edit benchmark](https://github.com/mathisarends/smelt/blob/ceadc918696dbe4b11c9e9f0d1d6240977161c6a/docs/benchmarks/full-policy-edit-2026-11-19.json)
 records these workloads on the Smelt corpus.
 
+A policy shared as an [installed package](configuration.md#policy-from-an-installed-package)
+belongs in the same environment. Add it next to the Smelt pin:
+
+```yaml
+        additional_dependencies:
+          - smelt-cli==0.25.0
+          - house-policy @ git+https://github.com/acme/house-policy@v3
+```
+
+In CI, pass it with `uvx --with`:
+`uvx --with "house-policy @ git+https://github.com/acme/house-policy@v3" --from smelt-cli==0.25.0 smelt check`.
+
 Projects already depending on Smelt can instead use a local `language: system`
 hook with `entry: uv run --locked smelt check --staged --fail-on warning`.
+Use the project environment when `style.third_party_reexports` lists packages
+for api/prefer-facade-import. Smelt can inspect only the packages available to its interpreter.
+
 To install from source, use `repo: https://github.com/mathisarends/smelt`,
-`rev: v0.14.0` and `id: smelt-staged` (or `id: smelt` for full checks). This source
-installation requires Rust 1.88+ and a platform linker. Use the release's
+`rev: v0.25.0` and `id: smelt-staged` (or `id: smelt` for full checks). This source
+installation requires Rust 1.98+ and a platform linker. Use the release's
 matching `v`-prefixed Git tag. See the [agent workflow](https://github.com/mathisarends/smelt/blob/main/docs/agent-workflow.md) for
-cache behavior and limitations. Smelt's disposable `.smelt_cache/` creates its
-own `.gitignore`; cache files should not enter commits.
+performance and limitations.
 
 prek uses the [pre-commit hook format](https://pre-commit.com/#creating-new-hooks).
 The published `.pre-commit-hooks.yaml` manifest keeps the required filename.
@@ -105,9 +117,9 @@ Install prek in the CI environment before running it (or use `uvx prek run`).
 ```yaml
 - uses: astral-sh/setup-uv@v7
 - run: prek run --all-files --show-diff-on-failure
-- run: uvx --from smelt-cli==0.14.0 smelt check --format github
+- run: uvx --from smelt-cli==0.25.0 smelt check --format github
 # optional: code scanning
-- run: uvx --from smelt-cli==0.14.0 smelt check --format sarif > smelt.sarif || true
+- run: uvx --from smelt-cli==0.25.0 smelt check --format sarif > smelt.sarif || true
 - uses: github/codeql-action/upload-sarif@v3
   with:
     sarif_file: smelt.sarif

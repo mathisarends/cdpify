@@ -10,8 +10,8 @@ from .error import (
     CDPStreamClosedError,
     CDPTimeoutError,
 )
-from .error import (
-    deprecated_exception as deprecated_exception,  # smelt: ignore[VIS008] -- Legacy API
+from .error import (  # smelt: ignore[api/reexport-convention] -- Legacy API.
+    deprecated_exception as deprecated_exception,
 )
 from .error import (
     exception_getattr as _exception_getattr,
