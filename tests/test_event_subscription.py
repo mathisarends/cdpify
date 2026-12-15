@@ -1,15 +1,17 @@
 import asyncio
 import gc
+import pickle
 import weakref
 from copy import deepcopy
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import ClassVar, NamedTuple
 from unittest.mock import Mock, create_autospec
 
 import pytest
 
 from cdpify.error import CDPStreamClosedError
-from cdpify.events import EventRouter
+from cdpify.events import EventRouter, RawCDPEvent
 from cdpify.transport import TransportEvent
 
 
@@ -363,6 +365,57 @@ async def test_decode_cache_is_scoped_to_each_event_and_target_type(
     assert construct_custom.call_count == 2
     assert [first, second] == [_Event(1), _Event(2)]
     assert other_types == [_UnnamedEvent(1), _UnnamedEvent(2)]
+
+
+@pytest.mark.asyncio
+async def test_raw_listeners_share_a_snapshot_with_lazy_decoding() -> None:
+    router = EventRouter()
+    params = {"value": 1}
+    event = TransportEvent("Test.event", params)
+    params["value"] = 2
+    async with (
+        router.listen_raw(session_id=None) as first,
+        router.listen_raw(session_id=None, all_sessions=True) as second,
+        router.listen(_Event, session_id=None) as typed,
+    ):
+        await router.dispatch(event)
+        raw = await first.next(timeout_seconds=1.0)
+        with pytest.raises(TypeError):
+            raw.params["value"] = 3
+
+        other = await second.next(timeout_seconds=1.0)
+        assert other.params is raw.params is event.params
+        assert dict(other.params) == {"value": 1}
+        assert await typed.next(timeout_seconds=1.0) == _Event(1)
+
+
+def test_direct_raw_event_snapshots_even_a_live_mapping_view() -> None:
+    params = {"value": 1}
+    raw = RawCDPEvent(params=MappingProxyType(params))
+    params.clear()
+    with pytest.raises(TypeError):
+        del raw.params["value"]
+    assert raw.decode(_Event) == _Event(1)
+
+
+def test_raw_event_nested_values_can_be_copied_for_editing() -> None:
+    nested = {"items": [1]}
+    event = TransportEvent("Test.event", {"nested": nested})
+    assert event.params["nested"] is nested
+    owned = deepcopy(dict(event.params))
+    owned["nested"]["items"].append(2)
+    assert event.params["nested"] == {"items": [1]}
+
+
+@pytest.mark.parametrize(
+    "restore", [deepcopy, lambda event: pickle.loads(pickle.dumps(event))]
+)
+def test_copied_transport_event_still_has_read_only_params(restore) -> None:
+    event = TransportEvent("Test.event", {"value": 1}, "S1")
+    restored = restore(event)
+    assert restored == event
+    with pytest.raises(TypeError):
+        restored.params["value"] = 2
 
 
 @pytest.mark.asyncio

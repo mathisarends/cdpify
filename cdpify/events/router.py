@@ -177,7 +177,7 @@ class EventRouter:
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[TransportEvent]:
-        """Subscribe to wire dictionaries; None matches every method in scope."""
+        """Subscribe to raw events. None matches every method in scope."""
         return self._subscribe(
             (method,),
             lambda event: TransportEvent(event.method, event.params, event.session_id),

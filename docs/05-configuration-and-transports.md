@@ -180,7 +180,8 @@ The contract:
   resources when cancelled.
 - `events()` yields a `TransportEvent(method, params, session_id)` for every
   incoming event until the connection closes. `CdpConnection` is its only
-  consumer.
+  consumer. Constructing a `TransportEvent` takes a shallow snapshot of
+  `params`. Treat nested lists and dictionaries as read-only after delivery.
 - `disconnect()` releases outstanding requests and ends the event stream. If it
   raises, the caller of `connection.disconnect()` gets that error. While
   `is_connected` stays true, calling `connection.disconnect()` again retries.

@@ -58,7 +58,7 @@ def encode_cdp(model: Any) -> dict[str, Any]:
 
 def decode_cdp[T](
     model_type: type[T],
-    data: dict[str, Any],
+    data: Mapping[str, Any],
     *,
     strict: bool = True,
 ) -> T:
@@ -75,7 +75,7 @@ def decode_cdp[T](
         _strict_decoding.reset(token)
 
 
-def _decode_model[T](model_type: type[T], data: dict[str, Any]) -> T:
+def _decode_model[T](model_type: type[T], data: Mapping[str, Any]) -> T:
     plan = _compile_model(model_type)
     values: dict[str, Any] = {}
 

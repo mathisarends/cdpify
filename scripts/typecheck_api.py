@@ -1,5 +1,6 @@
 """Static regression checks for the installed, public developer API."""
 
+from collections.abc import Mapping
 from typing import Any, assert_type
 
 from cdpify import (
@@ -69,6 +70,9 @@ async def _use_endpoint(client: CdpClient | CdpConnection) -> None:
     raw = await client.execute("Page.enable")
     assert_type(raw, dict[str, Any])
     assert_type(client.listen_raw(), EventSubscription[TransportEvent])
+    async with client.listen_raw() as events:
+        event = await events.next(timeout_seconds=1)
+        assert_type(event.params, Mapping[str, Any])
     assert_type(Page(client), Page)
     await client.runtime.call_function_on(
         function_declaration="function(x) {}", arguments=[CallArgument(value=None)]

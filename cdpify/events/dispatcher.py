@@ -1,9 +1,10 @@
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from cdpify.codec import decode_cdp
+from cdpify.transport import EventParams
 
 from .session import SessionState
 
@@ -13,10 +14,7 @@ _NOT_DECODED = object()
 
 @dataclass(frozen=True, slots=True)
 class RawCDPEvent:
-    params: dict[
-        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Public wire dict.
-        str, Any
-    ]
+    params: Mapping[str, Any]
     session_id: str | None = None
     method: str = ""
     session: SessionState | None = field(default=None, repr=False, compare=False)
@@ -27,6 +25,10 @@ class RawCDPEvent:
         repr=False,
         compare=False,
     )
+
+    def __post_init__(self) -> None:
+        if type(self.params) is not EventParams:
+            object.__setattr__(self, "params", EventParams(self.params))
 
     def decode[T](self, event_type: type[T]) -> T:
         """Decode lazily once per type; listeners share the cached model.

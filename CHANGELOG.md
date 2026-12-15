@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Breaking changes
+
+- `TransportEvent.params` and `RawCDPEvent.params` now expose a read-only
+  `Mapping[str, Any]`. Use `dict(event.params)` for JSON serialization or
+  top-level edits and `deepcopy(dict(event.params))` to edit nested values.
+
 ## [0.8.0] - 2026-12-13
 
 Upgrading from 0.7.0? See the

@@ -231,7 +231,7 @@ diagnostics.
 ## Raw events
 
 Raw subscriptions skip decoding and yield `TransportEvent` objects with the wire
-`method`, the `camelCase` `params` dictionary and the `session_id`. Use them for
+`method`, the `camelCase` `params` mapping and the `session_id`. Use them for
 events missing from the generated spec, or to inspect the wire data:
 
 ```python
@@ -247,7 +247,20 @@ async with tab.listen_raw("Future.event") as events:
 | `connection.listen_all_raw(method)` | Root and every session |
 
 Omit `method` to receive every event in the scope. Raw streams follow the same
-lifetime, buffering and read-only rules as typed ones.
+lifetime and buffering rules as typed ones.
+
+All listeners share a read-only snapshot of the top-level parameters. Assigning
+or deleting a key in `event.params` raises `TypeError`. Use `dict(event.params)`
+to edit top-level keys or pass the parameters to `json.dumps()`.
+
+Nested dictionaries and lists are still shared with other listeners and the
+lazy decoder. To edit nested values, make a private copy first.
+
+```python
+from copy import deepcopy
+
+params = deepcopy(dict(event.params))
+```
 
 ## Custom event classes
 

@@ -1,16 +1,29 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    ItemsView,
+    Iterator,
+    Mapping,
+)
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True, slots=True)
 class TransportEvent:
+    """A wire event with a read-only snapshot of its top-level parameters.
+
+    Nested values are shared. Use deepcopy(dict(event.params)) to edit them.
+    """
+
     method: str
-    params: dict[
-        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Public wire dict.
-        str, Any
-    ]
+    params: Mapping[str, Any]
     session_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.params) is not EventParams:
+            object.__setattr__(self, "params", EventParams(self.params))
 
 
 class Transport(Protocol):
@@ -65,3 +78,31 @@ class CallbackTransport(Transport, Protocol):
         they run inside its receive loop. CdpConnection only enqueues listener data.
         """
         ...
+
+
+class EventParams(Mapping[str, Any]):
+    """A shallow snapshot shared by the transport, router and raw listeners.
+
+    Unlike a mapping proxy, this supports deepcopy and pickle.
+    """
+
+    __slots__ = ("_data",)
+
+    def __init__(self, params: Mapping[str, Any]) -> None:
+        self._data = dict(params)
+
+    def __getitem__(self, key: str) -> Any:
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+    def __repr__(self) -> str:
+        return repr(self._data)
+
+    def items(self) -> ItemsView[str, Any]:
+        # Decoding walks every field. Avoid a Python lookup per key.
+        return self._data.items()
