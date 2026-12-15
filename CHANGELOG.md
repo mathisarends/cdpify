@@ -2,13 +2,39 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## [0.9.0] - 2026-12-15
+
+Upgrading from 0.8.0? See the
+[migration guide](docs/migration.md#080--090).
 
 ### Breaking changes
 
 - `TransportEvent.params` and `RawCDPEvent.params` now expose a read-only
   `Mapping[str, Any]`. Use `dict(event.params)` for JSON serialization or
-  top-level edits and `deepcopy(dict(event.params))` to edit nested values.
+  top-level edits and `deepcopy(dict(event.params))` to edit nested values
+  ([#68](https://github.com/mathisarends/cdpify/pull/68)).
+- `UNSET` is falsy. A check such as `if result.result.value:` used to pass
+  when a script returned `undefined`. Code that relied on `UNSET` being truthy,
+  for example `value or default`, now gets the default
+  ([#64](https://github.com/mathisarends/cdpify/pull/64)).
+
+### Fixed
+
+- `await client.detach()` does nothing if the session has already ended, for
+  example because its tab was closed. Depending on when Chrome's notification
+  arrived, it used to succeed, raise `CDPCommandError` or raise
+  `CDPSessionClosedError` ([#65](https://github.com/mathisarends/cdpify/pull/65)).
+- Connecting to `localhost` on Windows no longer takes two seconds. Windows
+  tries `::1` first, while Chrome listens on `127.0.0.1` only. cdpify now tries
+  the next address after 250 ms with asyncio's own event loops
+  ([#63](https://github.com/mathisarends/cdpify/pull/63)).
+
+### Performance
+
+- Events that no subscription matches are dropped without allocating a raw
+  event and decode cache. With an enabled domain whose events nobody reads,
+  local processing per event is about 15 to 25 percent faster
+  ([#69](https://github.com/mathisarends/cdpify/pull/69)).
 
 ## [0.8.0] - 2026-12-13
 
