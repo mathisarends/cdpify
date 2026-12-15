@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cdpify.codec import decode_cdp
-from cdpify.transport import EventParams
+from cdpify.transport import EventParams, TransportEvent
 
 from .session import SessionState
 
@@ -96,9 +96,13 @@ class EventDispatcher:
     def remove_session_handlers(self, session_id: str) -> None:
         self._handlers_by_session.pop(session_id, None)
 
-    async def dispatch(self, method: str, event: RawCDPEvent) -> bool:
-        any_handled = False
-
+    async def dispatch(
+        self,
+        method: str,
+        event: RawCDPEvent | TransportEvent,
+        *,
+        session: SessionState | None = None,
+    ) -> bool:
         session_handlers = self._handlers_by_session.get(event.session_id)
         handler_groups = (
             self._all_session_handlers.get(method, ()),
@@ -110,19 +114,20 @@ class EventDispatcher:
                 session_handlers.get(None, ()),
                 *handler_groups,
             )
+        if not any(handler_groups):
+            return False
+
+        # Only listeners need an event with a shared decode cache.
+        if isinstance(event, TransportEvent):
+            event = RawCDPEvent(event.params, event.session_id, method, session)
+
+        any_handled = False
         for handlers in handler_groups:
             for handler in tuple(handlers):
-                if await _invoke_handler(handler, event):
+                try:
+                    await handler(event)
                     any_handled = True
-
+                except Exception:
+                    # A failing handler must not block delivery to other listeners.
+                    logger.exception("Event handler %r failed", handler)
         return any_handled
-
-
-async def _invoke_handler(handler: _EventHandler, event: RawCDPEvent) -> bool:
-    try:
-        await handler(event)
-        return True
-    except Exception:
-        # A failing user handler must not block delivery to other listeners.
-        logger.exception("Event handler %r failed", handler)
-        return False

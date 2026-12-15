@@ -313,16 +313,55 @@ def _observe_construction(monkeypatch: pytest.MonkeyPatch, event_type: type) -> 
 
 
 @pytest.mark.asyncio
+async def test_unmatched_events_skip_raw_event_construction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    construct = _observe_construction(monkeypatch, RawCDPEvent)
+    router = EventRouter()
+    async with (
+        router.listen_raw(session_id="other"),
+        router.listen_all(_OtherEvent, wrap=_Routed),
+    ):
+        assert await router.dispatch(_event(1, session_id="S1")) is False
+        construct.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_unobserved_attach_and_detach_still_update_session_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    construct = _observe_construction(monkeypatch, RawCDPEvent)
+    router = EventRouter()
+    attached = TransportEvent(
+        "Target.attachedToTarget",
+        {"sessionId": "child", "targetInfo": {"targetId": "frame"}},
+        session_id="parent",
+    )
+    detached = TransportEvent(
+        "Target.detachedFromTarget", {"sessionId": "child"}, session_id="parent"
+    )
+    assert await router.dispatch(attached) is False
+    child = router.session("child")
+    assert child.target_id == "frame"
+    assert child.parent_id == "parent"
+    assert await router.dispatch(detached) is False
+    assert child.is_closed
+    construct.assert_not_called()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("session_id", [None, "S1"])
 async def test_matching_listeners_decode_once_and_share_model(
     monkeypatch: pytest.MonkeyPatch, session_id: str | None
 ) -> None:
+    raw = _observe_construction(monkeypatch, RawCDPEvent)
     construct = _observe_construction(monkeypatch, _Event)
     router = EventRouter()
     first = router.listen(_Event, session_id=session_id)
     second = router.listen(_Event, session_id=session_id)
     all_events = router.listen_all(_Event, wrap=_Routed)
     await router.dispatch(_event(1, session_id=session_id))
+    raw.assert_called_once()
     construct.assert_not_called()
 
     shared = await first.next(timeout_seconds=1.0)
