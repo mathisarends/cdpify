@@ -80,15 +80,7 @@ class EventRouter:
         # A buffered event may outlive the session registry. Keep the route
         # with the event without registering unknown IDs on raw-only streams.
         route = self._sessions.get(event.session_id) if event.session_id else None
-        handled = await self._dispatcher.dispatch(
-            event.method,
-            RawCDPEvent(
-                params=event.params,
-                session_id=event.session_id,
-                method=event.method,
-                session=route,
-            ),
-        )
+        handled = await self._dispatcher.dispatch(event.method, event, session=route)
         if event.method == "Target.detachedFromTarget":
             # The envelope identifies the parent session, if there is one.
             detached_id = event.params.get("sessionId")
