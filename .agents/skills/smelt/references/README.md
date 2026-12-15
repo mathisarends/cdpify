@@ -1,111 +1,81 @@
 # smelt
 
-**A linter for Python architecture boundaries and code smells.**
+**Your Python style guide, enforced by code.**
 
-If the same feedback keeps coming up in code review, make it a rule. Smelt puts
-those decisions in `smelt.yml`, where coding agents can read them, check their
-changes and fix findings before opening a PR. Commit hooks and CI enforce the
-same policy.
+Every team has a style guide: application code doesn't import the database,
+tests mirror the source tree, internals stay private, `None` checks are
+explicit. Usually it lives in a wiki or an `AGENTS.md`, and code review enforces
+it by hand. Coding agents skim it, so reviewers write the same comment again and
+again.
 
-Keep database imports out of application code. Keep package internals behind
-their public API. Catch truthiness fallbacks that discard valid values, or tests
-that wait without a timeout. Choose the checks that match your project from the
-[rule catalog](docs/rules/README.md), or [add a rule](https://github.com/mathisarends/smelt/blob/main/CONTRIBUTING.md) for a
-recurring pattern.
+Smelt turns that guide into checks. Each convention is one line in `smelt.yml`,
+and Smelt enforces it before an edit, after it, at commit time and in CI, with
+a finding that says what broke and how to fix it.
 
-## Get started
+**The style guide in prose:**
 
-Requires Python 3.12+. Install **`smelt-cli`** from PyPI:
-
-```bash
-uv tool install smelt-cli
-smelt init --maintainability
+```text
+Application code must not depend on infrastructure. Use a port.
 ```
 
-Upgrading to 0.14.0? Follow the [upgrade guide](docs/upgrading.md#013-to-014)
-for configuration changes, inline suppressions and hook pins.
-
-Review the generated `smelt.yml`: it proposes a starting policy from your layout
-and selects source and test checks. You decide which conventions to adopt.
-Small libraries can use individual rules without declaring layers or features.
-
-## Turn review feedback into policy
-
-For a project with `src/app/` and `tests/`, this policy encodes two recurring
-review comments: application code must not depend on infrastructure, and optional
-defaults should distinguish `None` from valid falsy values.
+**The same rule in `smelt.yml`:**
 
 ```yaml
-# smelt.yml
-version: 2
-
-project:
-  root_packages: [app]
-  source_roots: [src]
-  test_roots: [tests]
-
 architecture:
   layers:
     domain: {path: domain, may_depend_on: []}
     application: {path: application, may_depend_on: [domain]}
     infrastructure: {path: infrastructure, may_depend_on: [domain, application]}
-
-rules:
-  visibility/internal-public-member: warning
-  visibility/internal-public-module-symbol: warning
-  visibility/internal-public-attribute: warning
-  visibility/test-only-public-function: warning
-  visibility/test-only-public-attribute: warning
-  typing/implicit-optional-default: warning
-  tests/unbounded-wait: warning
 ```
 
-Smelt catches an import that crosses the declared boundary:
+**And what an agent sees when it breaks it:**
 
-```python
-# src/app/application/orders.py
-from app.infrastructure.database import SqlOrderRepository  # ARC001
+```text
+src/shop/application/checkout.py:2:42  architecture/forbidden-layer-dependency  [error]
+  application must not depend on infrastructure
+    from shop.infrastructure.database import SqlOrderRepository
+  Allowed: application → domain
+  Hint: Move what application needs into a layer it may depend on (domain), or invert
+        the dependency behind an abstraction.
 ```
 
-Application code should depend on an interface in an allowed layer; wire the
-concrete repository in your composition root. Smelt also flags this fallback:
+## Why Smelt?
 
-```python
-def page_size(limit: int | None = None) -> int:
-    return limit or 100  # TYP003: also replaces an explicit 0
-```
+- **The config is the style guide.** A rule runs only when `smelt.yml` names it
+  or declares the policy it checks, so the file is the complete, reviewable
+  list of your conventions.
+- **Architecture, tests and code style.** Layers, features, package APIs,
+  mirrored tests, test quality, typing, visibility and modeling conventions.
+- **Built for agents.** `smelt context` tells an agent the rules for a file
+  before it writes it; `--changed` and `--staged` report only what it introduced.
+- **Adoptable.** A debt baseline lets an existing codebase fail only on new
+  violations.
 
-If only `None` means "not supplied", use
-`limit if limit is not None else 100`. If treating zero as missing is deliberate,
-keep it with a reasoned exception.
+## Get started
 
 ```bash
-smelt check --show-hints --fail-on warning
-smelt explain ARC001  # why it fired and how to fix it
+uv tool install smelt-cli   # Python 3.12+
+smelt init                  # draft smelt.yml from your layout
+smelt check                 # enforce it
 ```
 
-The same configuration can describe [feature boundaries and third-party dependencies](docs/architecture.md),
-[package APIs and source conventions](docs/structure.md), and
-[test conventions](docs/testing.md). A policy describes what a rule checks;
-the rule runs once `rules` names it. See [rule activation](docs/rule-selection.md).
+Upgrading to 0.25.0? It needs YAML version 3. See the [upgrade guide](docs/upgrading.md#upgrade-to-yaml-version-3).
 
-Use the visibility rules to review unnecessarily public definitions and APIs
-whose only observed users are tests.
+| You want to… | Command |
+| --- | --- |
+| Check the project | `smelt check --fail-on warning` |
+| Check only your changes | `smelt check --changed` |
+| Check the commit | `smelt check --staged --fail-on warning` |
+| Get the rules for a file before writing it | `smelt context src/shop/application/refunds.py --guide` |
+| Understand a finding | `smelt explain architecture/forbidden-layer-dependency` |
+| Find rules you haven't decided on, cheapest first | `smelt rules --unconfigured --counts` |
+| Accept existing findings | `smelt debt` |
+| Give agents the offline reference | `smelt skill install` |
 
-Enable individual rules in YAML by their `family/finding` names or codes.
-`on` uses the named rule's catalog severity. Families and `ALL` can
-disable or cap already-active rules in YAML. Use `smelt check --select modeling`
-to explore a family and `smelt rules --unconfigured` to discover rules to review.
+## Enforce it at commit time
 
-In a uv workspace, `project: {workspace: uv}` in the root `smelt.yml` checks
-every member as one project. A member can add its own `smelt.yml` with rule and
-convention exceptions for its files; see
-[uv workspaces](docs/configuration.md#uv-workspaces).
-
-## Catch it at commit time
-
-Smelt uses the pre-commit hook format. With [prek](https://prek.j178.dev/installation/),
-add this to `.pre-commit-config.yaml`:
+With [prek](https://prek.j178.dev/installation/), add this to
+`.pre-commit-config.yaml` and run `prek install`:
 
 ```yaml
 repos:
@@ -115,84 +85,28 @@ repos:
         name: smelt
         entry: smelt check --staged --fail-on warning
         language: python
-        additional_dependencies: [smelt-cli==0.14.0]
+        additional_dependencies: [smelt-cli==0.25.0]
         pass_filenames: false
         always_run: true
         require_serial: true
 ```
 
-```bash
-prek install
-```
+Run `smelt check --fail-on warning` in CI. See [integrations](docs/integrations.md).
 
-The hook installs a pinned wheel in its own environment and checks the Git index,
-including partial staging, deletions and policy changes. New warnings and errors
-block the commit. The agent gets a finding, fixes it, stages the change and retries.
-Existing pre-commit setups can use the same configuration.
+## Documentation
 
-Use `smelt check --fail-on warning` in CI for the full project check. See
-[integrations](docs/integrations.md) for GitHub Actions, source hooks and other
-installation options. `prek run --all-files` runs the hook too, but the staged
-hook still checks the index; use `smelt check` to review the working tree.
+| Level | Guide | You learn |
+| --- | --- | --- |
+| 1 | [First check](https://github.com/mathisarends/smelt/blob/main/docs/01-first-check.md) | Write the first rules, read and act on findings |
+| 2 | [Architecture boundaries](https://github.com/mathisarends/smelt/blob/main/docs/02-architecture-boundaries.md) | Layers, features, composition root, third-party imports |
+| 3 | [Tests that mirror the source](https://github.com/mathisarends/smelt/blob/main/docs/03-test-layout.md) | Test layout and test quality rules |
+| 4 | [The agent loop](https://github.com/mathisarends/smelt/blob/main/docs/04-agent-loop.md) | `context`, changed and staged checks, hooks, CI |
+| 5 | [Existing codebases](https://github.com/mathisarends/smelt/blob/main/docs/05-existing-codebases.md) | Debt baselines and strict policy coverage |
+| 6 | [Scaling the policy](https://github.com/mathisarends/smelt/blob/main/docs/06-scaling-the-policy.md) | Package APIs, shared configs, uv workspaces |
 
-## Give agents a short feedback loop
+Reference: [configuration](docs/configuration.md), [rule catalog](docs/rules/README.md),
+[CLI](docs/cli.md), [all docs](https://github.com/mathisarends/smelt/blob/main/docs/README.md), [changelog](CHANGELOG.md),
+[contributing](https://github.com/mathisarends/smelt/blob/main/CONTRIBUTING.md).
 
-Install the official Smelt skill in your project:
-
-```bash
-smelt skill install
-```
-
-Each `smelt-cli` release bundles the skill with its complete offline rule,
-configuration and command reference. It installs in `.agents/skills/smelt`;
-use `--destination <skill-directory>` for another location. After upgrading
-Smelt, run `smelt skill install --force` to replace the previous skill and remove
-obsolete references. Replacement includes local edits, so keep project-specific
-instructions in `AGENTS.md` or `CLAUDE.md`. Installation works before `smelt init`
-and leaves project policy unchanged. See [CLI and reports](docs/cli.md#agent-skill).
-
-Add this to your `AGENTS.md` or `CLAUDE.md`:
-
-```md
-Before editing, run `smelt context <feature-or-path>` to read the applicable policy.
-After editing, run `smelt check --changed --format concise` and address new findings.
-Use `smelt explain <code>` for the rule's intent and repair advice.
-Run focused tests, stage your changes, then run `prek run --all-files`.
-Inspect and stage any hook fixes, and rerun until the checks pass.
-Do not disable rules or record debt just to pass a check.
-```
-
-Findings include locations, evidence and repair advice. Changed checks compare
-with `HEAD` by default; use `--changed --base origin/main` to review a branch.
-For an existing codebase, [debt baselines](docs/adoption.md) let you adopt a policy
-without requiring every old finding to be fixed in the first PR.
-
-### Fast enough to run between edits
-
-Local checks reuse a worker and cache analysis by content. Staged checks read Git
-objects directly, including partially staged files, and reuse unchanged results.
-An edit still checks its effects on other modules.
-
-One documented benchmark used 250 modules with 12 methods each on Windows 11 /
-Python 3.14. Warm medians, including process startup:
-
-| Check | Unchanged retry | After a Python edit |
-| --- | ---: | ---: |
-| Staged CLI, transitive imports + member checks | 49 ms | 380 ms |
-| Complete prek hook, member checks | 227 ms | 612 ms |
-
-These are measured examples, not a latency guarantee. The first cache build took
-about 2.6–3.9 seconds in that run; installation and other hooks are excluded.
-See the [setup, raw samples and reproduction commands](https://github.com/mathisarends/smelt/blob/main/docs/agent-workflow.md#native-git-retained-worker-state-and-bounded-failure-handling)
-for the exact policies and timings.
-
-## Learn more
-
-- [Configuration](docs/configuration.md) and [rule catalog](docs/rules/README.md)
-- [Upgrading](docs/upgrading.md) and [changelog](CHANGELOG.md)
-- [Documentation index](https://github.com/mathisarends/smelt/blob/main/docs/README.md) and [contributing](https://github.com/mathisarends/smelt/blob/main/CONTRIBUTING.md)
-
-Smelt analyzes Python source statically. Use it alongside tests, a type checker
-and Ruff; advisory findings still need review. See [scope and limits](https://github.com/mathisarends/smelt/blob/main/docs/vision.md).
-Run Smelt with a Python version that can parse your code. Release wheels include
-the native client; building from source requires Rust 1.88+ and a platform linker.
+Smelt analyzes source statically and never runs your code. Use it alongside
+tests, a type checker and Ruff. See [scope and limits](https://github.com/mathisarends/smelt/blob/main/docs/vision.md).

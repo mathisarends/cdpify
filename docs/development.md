@@ -24,7 +24,8 @@ tests/                       unit tests; tests/integration needs Chrome
 `cdpify/domains/` is generated from the spec and templates. Its dataclasses
 use keyword-only constructors and slots, and their fields are mutable. Event
 listeners can share a decoded model, so copy it before editing. Smelt requires
-frozen, slotted dataclasses in the hand-written code it checks.
+frozen, slotted dataclasses in the hand-written code it checks. It also checks
+that `import cdpify` keeps optional dependencies out of startup.
 
 ## Setup
 
@@ -68,7 +69,7 @@ and the integration suite against Chrome.
 
 Use a single-dot relative import within a package, such as
 `from .schemas import Domain` in the generator. Imports outside the current
-package use an absolute path. Repository YAML files use the `.yaml` extension.
+package use an absolute path. Repository YAML files use the `.yml` extension.
 
 ## Code generation
 

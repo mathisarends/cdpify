@@ -13,12 +13,19 @@ _NOT_DECODED = object()
 
 @dataclass(frozen=True, slots=True)
 class RawCDPEvent:
-    params: dict[str, Any]  # smelt: ignore[MOD011] -- Original wire payload by API.
+    params: dict[
+        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Public wire dict.
+        str, Any
+    ]
     session_id: str | None = None
     method: str = ""
     session: SessionState | None = field(default=None, repr=False, compare=False)
-    _decoded: dict[type, Any] = field(  # smelt: ignore[MOD011] -- Lazy decode cache.
-        default_factory=dict, init=False, repr=False, compare=False
+    _decoded: dict[type, Any] = field(
+        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Decode cache.
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
     )
 
     def decode[T](self, event_type: type[T]) -> T:
