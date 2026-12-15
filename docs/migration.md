@@ -3,6 +3,13 @@
 This page lists the changes you have to make in your code when upgrading. For
 everything else that changed, see the [changelog](../CHANGELOG.md).
 
+## 0.8.0 → 0.9.0
+
+| Area | What to change |
+| --- | --- |
+| Raw event parameters | `event.params` of `TransportEvent` and raw listeners is a read-only `Mapping`. Assigning, deleting or `pop()`-ing a key raises. Use `dict(event.params)` to serialize it with `json.dumps()` or to edit top-level keys, and `deepcopy(dict(event.params))` to edit nested values. Type hints that say `dict[str, Any]` become `Mapping[str, Any]`. |
+| `UNSET` in truth tests | `UNSET` is falsy. `value or default` now returns `default` for an omitted field, and `if value:` is false. To tell an omitted field from a falsy value such as `0` or `""`, compare with `value is UNSET`. |
+
 ## 0.7.0 → 0.8.0
 
 | Area | What to change |
