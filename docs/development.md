@@ -62,10 +62,10 @@ Set `CHROME_PATH` if Chrome or Chromium is not found automatically.
 
 ### CI
 
-CI runs the unit tests with both JSON backends on Ubuntu, Windows and macOS
-with Python 3.12 through 3.15, plus Pyright on the library and the public API
-sample, Smelt on hand-written code and tests, the generated-code drift check
-and the integration suite against Chrome.
+CI runs the unit tests with both JSON backends on Ubuntu with Python 3.12
+through 3.15, on Windows with 3.12 and on macOS with 3.15. It also runs Pyright
+on the library and the public API sample, Smelt on hand-written code and tests,
+the generated-code drift check and the integration suite against Chrome.
 
 Use a single-dot relative import within a package, such as
 `from .schemas import Domain` in the generator. Imports outside the current
