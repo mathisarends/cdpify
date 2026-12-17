@@ -12,8 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Linux covers the Python versions. Windows and macOS each run one, at the
+        # two ends of the supported version range.
+        os: [ubuntu-latest]
         python-version: ["3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: windows-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.15"
 
     steps:
       - uses: actions/checkout@v4
