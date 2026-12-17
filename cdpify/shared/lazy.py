@@ -10,12 +10,6 @@ def lazy_exports(
     package: str,
     exports: LazyExports,
 ) -> tuple[Callable[[str], Any], Callable[[], list[str]]]:
-    """Build PEP 562 ``__getattr__``/``__dir__`` hooks for a package.
-
-    ``exports`` maps each public name to ``(relative_module, attribute)``. The
-    submodule is imported on first access and the value is cached in the
-    package namespace, so later lookups bypass ``__getattr__`` entirely.
-    """
     namespace = importlib.import_module(package).__dict__
 
     def __getattr__(name: str) -> Any:

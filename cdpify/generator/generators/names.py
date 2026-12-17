@@ -1,5 +1,3 @@
-"""Translate CDP names to Python identifiers and check for collisions."""
-
 import keyword
 import re
 from collections import Counter
@@ -26,11 +24,6 @@ def require_unique_names(names: Iterable[str], scope: str) -> None:
 
 
 def to_identifier(name: str) -> str:
-    """Convert a CDP name to a snake_case identifier that is never a keyword.
-
-    Keywords such as ``or``/``not`` get a trailing underscore (PEP 8); the wire
-    name is preserved separately via ``cdp_name`` metadata.
-    """
     identifier = to_snake_case(name)
     return f"{identifier}_" if keyword.iskeyword(identifier) else identifier
 

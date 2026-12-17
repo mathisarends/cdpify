@@ -31,8 +31,6 @@ class ReceivedEvent[T]:
 
 
 class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
-    """Share one command route between generated domains, raw calls and listeners."""
-
     def __init__(
         self, executor: BoundCommandExecutor, event_router: EventRouter
     ) -> None:
@@ -115,6 +113,7 @@ class CdpConnection(_CdpEndpoint):
     Use attach() or for_session() to obtain a client for one target session.
     """
 
+    # smelt: ignore-next[complexity/excess-constructor-parameters] -- Published options.
     def __init__(
         self,
         url: str | None = None,
@@ -178,8 +177,7 @@ class CdpConnection(_CdpEndpoint):
             if self.is_connected:
                 raise CDPConnectionError("Already connected")
             if self._disconnect_task is not None:
-                # An error from closing belongs to the callers of disconnect().
-                await asyncio.wait([self._disconnect_task])
+                await _wait_without_cancelling_or_raising(self._disconnect_task)
             self._disconnect_task = None
             if self._event_router.is_closed:
                 self._event_router = self._new_router()
@@ -209,20 +207,18 @@ class CdpConnection(_CdpEndpoint):
             task = self._disconnect_task
             if task is None or (task.done() and self.is_connected):
                 task = asyncio.create_task(self._disconnect())
-                task.add_done_callback(_observe_disconnect)
+                task.add_done_callback(_retrieve_exception)
                 self._disconnect_task = task
-        # Cancelling a waiter must leave the shared task running.
-        await asyncio.wait([task])
+        await _wait_without_cancelling_or_raising(task)
         task.result()
 
     async def attach(self, target_id: str) -> CdpClient:
         """Create a new flat session for a target without changing tab focus."""
-        router = self._event_router
+        router_of_request = self._event_router
         attached = await self.target.attach_to_target(target_id=target_id, flatten=True)
-        # A late reply from an old connection cannot bind a new session.
-        router.ensure_session_open(attached.session_id)
-        # Transports may deliver the reply before Target.attachedToTarget.
-        router.session(attached.session_id).target_id = target_id
+        router_of_request.ensure_session_open(attached.session_id)
+        session = router_of_request.session(attached.session_id)
+        session.target_id = target_id
         return self.for_session(attached.session_id)
 
     def for_session(self, session_id: str) -> CdpClient:
@@ -304,10 +300,11 @@ class CdpConnection(_CdpEndpoint):
             await self._transport.disconnect()
         finally:
             self._event_router.close()
-            # Transports reject a new handler while connected. After a failed
-            # close, that would hide the original error.
-            if isinstance(self._transport, CallbackTransport) and not self.is_connected:
-                self._transport.set_event_handler(None)
+            self._release_event_handler_once_disconnected()
+
+    def _release_event_handler_once_disconnected(self) -> None:
+        if isinstance(self._transport, CallbackTransport) and not self.is_connected:
+            self._transport.set_event_handler(None)
 
     async def _run_event_loop(self) -> None:
         try:
@@ -316,7 +313,6 @@ class CdpConnection(_CdpEndpoint):
         except asyncio.CancelledError:
             raise
         except Exception:
-            # Custom transports can raise arbitrary errors while iterating.
             logger.exception("Transport event loop error")
         finally:
             self._event_router.close()
@@ -408,21 +404,22 @@ class CdpClient(_CdpEndpoint):
         """
         if self.is_closed:
             return
+        parent = self.parent
         try:
-            await self.parent.target.detach_from_target(session_id=self.session_id)
+            await parent.target.detach_from_target(session_id=self.session_id)
         except CDPError:
-            # The session can end while the command is on its way. Chrome reports
-            # that before it rejects the command for the unknown session.
-            if self.is_closed:
+            ended_while_detaching = self.is_closed
+            if ended_while_detaching:
                 return
             raise
-        # Some transports deliver the reply before Target.detachedFromTarget.
         self._event_router.close_session(self.session_id)
 
 
-def _observe_disconnect(task: asyncio.Task[None]) -> None:
-    # All waiters may have cancelled. Observing the error here still lets
-    # every remaining waiter receive it through task.result().
+async def _wait_without_cancelling_or_raising(task: asyncio.Task[None]) -> None:
+    await asyncio.wait([task])
+
+
+def _retrieve_exception(task: asyncio.Task[None]) -> None:
     if not task.cancelled():
         task.exception()
 

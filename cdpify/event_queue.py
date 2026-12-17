@@ -17,13 +17,6 @@ def validate_queue_options(max_queue_size: int, *, overflow: OverflowPolicy) -> 
 
 
 class EventQueue[T]:
-    """A non-blocking event buffer with an explicit overflow policy.
-
-    Use from one asyncio event loop. Zero means unlimited buffering. Items must
-    not be None, which get() returns once a closed queue is fully drained.
-    Closing wakes readers without consuming capacity or evicting queued events.
-    """
-
     __slots__ = (
         "_items",
         "_ready",
@@ -47,7 +40,6 @@ class EventQueue[T]:
         self.dropped_events = 0
 
     def push(self, item: T) -> None:
-        """Append without blocking; apply the configured policy when full."""
         if self._closed:
             return
         if self._max_size and len(self._items) >= self._max_size:
@@ -67,18 +59,15 @@ class EventQueue[T]:
 
     @property
     def drained(self) -> bool:
-        """Whether the queue has closed and has no buffered events left."""
         return self._closed and not self._items
 
     def finish(self, *, discard: bool = False) -> None:
-        """Close and wake all readers, optionally releasing buffered events."""
         self._closed = True
         if discard:
             self._items.clear()
         self._ready.set()
 
     async def get(self, timeout_seconds: float | None = None) -> T | None:
-        """Read the next event, or None after closure; raise TimeoutError on timeout."""
         if timeout_seconds is None or self._ready.is_set():
             return await self._receive()
         if timeout_seconds <= 0:

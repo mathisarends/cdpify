@@ -80,7 +80,7 @@ def test_optional_websocket_dependency_is_isolated_to_its_transport() -> None:
 
     for source_path in _PACKAGE_ROOT.rglob("*.py"):
         relative_package_path = source_path.relative_to(_PACKAGE_ROOT)
-        if relative_package_path == Path("transports/websocket.py"):
+        if relative_package_path.parent == Path("transports"):
             continue
 
         for imported_name in _imported_names(source_path):

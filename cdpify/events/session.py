@@ -6,12 +6,6 @@ from cdpify.error import CDPSessionClosedError
 
 
 class SessionState:
-    """What a connection knows about one flat session, shared by its clients.
-
-    ``target_id`` and ``parent`` come from ``Target.attachedToTarget``. A
-    parent of None means the session was attached through the root connection.
-    """
-
     __slots__ = (
         "session_id",
         "target_id",
@@ -45,40 +39,33 @@ class SessionState:
         await self._closed.wait()
 
     def close(self) -> None:
-        """Mark the session as ended and release everything that waits on it."""
         if self._closed.is_set():
             return
         self._closed.set()
         if self._commands:
-            # A reply that arrived just before the detach resumes its command
-            # first, so only commands Chrome will never answer are interrupted.
             loop = next(iter(self._commands)).get_loop()
-            loop.call_soon(self._interrupt_commands)
+            loop.call_soon(self._interrupt_commands_still_unanswered)
 
-    async def run[T](self, command: Awaitable[T]) -> T:
-        """Await a command, raising CDPSessionClosedError once the session ends.
-
-        Chrome does not answer commands that are in flight when their session
-        detaches. Without this, they would wait for the command deadline.
-        """
+    async def run_until_closed[T](self, command: Awaitable[T]) -> T:
         task = asyncio.current_task()
         if task is None:
             return await command
-        cancelling = task.cancelling()
+        cancellations_by_caller = task.cancelling()
         self._commands.add(task)
         try:
             return await command
         except asyncio.CancelledError:
-            # As with asyncio.timeout(), a cancellation requested by the
-            # caller in the same step takes precedence over our own.
-            if task in self._interrupted and task.uncancel() <= cancelling:
-                raise CDPSessionClosedError(self.session_id) from None
-            raise
+            if task not in self._interrupted:
+                raise
+            also_cancelled_by_caller = task.uncancel() > cancellations_by_caller
+            if also_cancelled_by_caller:
+                raise
+            raise CDPSessionClosedError(self.session_id) from None
         finally:
             self._commands.discard(task)
             self._interrupted.discard(task)
 
-    def _interrupt_commands(self) -> None:
+    def _interrupt_commands_still_unanswered(self) -> None:
         for task in tuple(self._commands):
             self._interrupted.add(task)
             task.cancel()

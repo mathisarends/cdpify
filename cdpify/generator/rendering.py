@@ -20,6 +20,5 @@ def _environment() -> Environment:
 
 
 def render_template(template_name: str, **context: object) -> str:
-    """Render a generator template with strict variable validation."""
     rendered = _environment().get_template(template_name).render(**context)
     return f"{rendered.rstrip()}\n"

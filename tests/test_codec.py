@@ -4,10 +4,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from cdpify import UNSET, CDPDecodeError, UnsetType, codec
+from cdpify import UNSET, CDPDecodeError, UnsetType
 from cdpify import decode_cdp as public_decode_cdp
 from cdpify import encode_cdp as public_encode_cdp
 from cdpify.codec import decode_cdp, encode_cdp
+from cdpify.shared import type_hints
 
 
 @dataclass
@@ -115,14 +116,13 @@ def test_unset_is_falsy_like_the_undefined_it_stands_for() -> None:
     assert (undefined.result.value or "default") == "default"
 
 
-def test_unset_survives_copy_and_pickle() -> None:
+def test_unset_survives_copy_and_pickle_from_earlier_releases() -> None:
     import copy
     import pickle
 
     assert isinstance(UNSET, UnsetType)
     assert copy.deepcopy(UNSET) is UNSET
     assert pickle.loads(pickle.dumps(UNSET)) is UNSET
-    # Older pickles reconstruct this enum member by its original value.
     assert UnsetType(0) is UNSET
 
 
@@ -140,8 +140,8 @@ def test_decode_reuses_resolved_field_types(monkeypatch: pytest.MonkeyPatch) -> 
     class Sample:
         value: int
 
-    resolve = Mock(wraps=codec.get_type_hints)
-    monkeypatch.setattr(codec, "get_type_hints", resolve)
+    resolve = Mock(wraps=type_hints.get_type_hints)
+    monkeypatch.setattr(type_hints, "get_type_hints", resolve)
 
     assert decode_cdp(Sample, {"value": 1}) == Sample(1)
     assert decode_cdp(Sample, {"value": 2}) == Sample(2)
@@ -152,7 +152,7 @@ def test_deserialization_falls_back_when_get_type_hints_fails(monkeypatch) -> No
     def _raise_type_hints(_: type) -> dict[str, Any]:
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(codec, "get_type_hints", _raise_type_hints)
+    monkeypatch.setattr(type_hints, "get_type_hints", _raise_type_hints)
 
     model = decode_cdp(_StringHintsModel, {"value": 1, "known": 2})
 
@@ -225,5 +225,5 @@ def test_primitive_list_values_are_reused_during_decoding() -> None:
 
 @dataclass
 class _UnresolvableHint:
-    value: "DoesNotExist" = field(metadata={"cdp_name": "value"})  # noqa: F821
+    value: "DoesNotExist" = field(metadata={"cdp_name": "value"})  # noqa: F821 -- Under test.
     known: "_Child | None" = None

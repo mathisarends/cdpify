@@ -1,5 +1,3 @@
-"""Preserve protocol documentation in generated Python docstrings."""
-
 import textwrap
 
 from cdpify.generator.schemas import Command
@@ -8,7 +6,6 @@ from .names import to_identifier
 
 
 def method_docstring(command: Command) -> str:
-    """Preserve parameter descriptions and units in IDE method documentation."""
     description = api_description(
         command.description,
         experimental=command.experimental,

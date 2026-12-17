@@ -44,8 +44,6 @@ async def _main():
 
                 await _save_frame(event.data, frame_count, output_dir)
         except asyncio.CancelledError:
-            # Ctrl+C cancels the _main task; KeyboardInterrupt only reaches
-            # the caller of asyncio.run().
             print("\n⏹️  Stopping...")
             raise
         finally:

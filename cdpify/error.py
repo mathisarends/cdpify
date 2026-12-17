@@ -9,10 +9,6 @@ from typing import Any, Self
 class CDPError(Exception):
     """Base class for all cdpify errors."""
 
-    # Copying and unpickling call the class with self.args, which holds only the
-    # message. A subclass with its own constructor parameters therefore needs a
-    # __reduce__ that returns them.
-
 
 class CDPConnectionError(CDPError):
     """The connection to the browser could not be used or was closed."""
@@ -114,7 +110,6 @@ class CDPDecodeError(CDPError):
 
 
 def deprecated_exception(name: str) -> type[CDPError] | None:
-    """Return the replacement for a deprecated exception name, with a warning."""
     replacement = _DEPRECATED_NAMES.get(name)
     if replacement is not None:
         warnings.warn(

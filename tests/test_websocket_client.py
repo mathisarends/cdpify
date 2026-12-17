@@ -9,7 +9,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 from websockets.http11 import Request
 
-from cdpify import CdpConnection
+from cdpify import CdpConnection, EventSubscription
 from cdpify.error import CDPConnectionError, CDPStreamClosedError
 from cdpify.transports import websocket as websocket_module
 
@@ -22,9 +22,12 @@ class _Event:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("compression", [None, "deflate"])
+@pytest.mark.parametrize(
+    ("compression", "extension"), [(None, None), ("deflate", "permessage-deflate")]
+)
 async def test_websocket_client_routes_bursts_without_blocking_responses(
     compression,
+    extension: str | None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     unexpected_iterator = AsyncMock(
@@ -36,7 +39,8 @@ async def test_websocket_client_routes_bursts_without_blocking_responses(
     negotiated = []
 
     async def respond(socket: ServerConnection) -> None:
-        negotiated.append(socket.response.headers.get("Sec-WebSocket-Extensions"))
+        header = socket.response.headers.get("Sec-WebSocket-Extensions")
+        negotiated.append(None if header is None else header.split(";")[0])
         raw_command = await socket.recv()
         assert isinstance(raw_command, str)
         command = json.loads(raw_command)
@@ -70,10 +74,7 @@ async def test_websocket_client_routes_bursts_without_blocking_responses(
 
             assert result == {"ok": True}
             unexpected_iterator.assert_not_called()
-            if compression is None:
-                assert negotiated == [None]
-            else:
-                assert negotiated[0].startswith("permessage-deflate")
+            assert negotiated == [extension]
             assert root_events.dropped_events == 3
             assert session_events.dropped_events == 4
             assert all_events.dropped_events == 0
@@ -137,7 +138,6 @@ async def test_immediate_reconnect_after_interrupted_command() -> None:
         with pytest.raises(CDPConnectionError, match="browser restarted"):
             await old.execute("Test.interrupt")
 
-        # Reconnect before yielding to the previous socket's cleanup.
         async with client:
             assert previous.closed
             assert old.is_closed
@@ -238,39 +238,20 @@ class _ClosingWebSocket:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("browser_closes", [False, True])
-@pytest.mark.parametrize("cancel_waiter", [False, True])
 async def test_disconnect_waits_for_shared_cleanup(
-    monkeypatch: pytest.MonkeyPatch, browser_closes: bool, cancel_waiter: bool
+    monkeypatch: pytest.MonkeyPatch, browser_closes: bool
 ) -> None:
     socket = _ClosingWebSocket()
-    monkeypatch.setattr(websocket_module, "connect", AsyncMock(return_value=socket))
-    client = CdpConnection("ws://example")
-    await client.connect()
-    events = client.listen(_Event)
-    if browser_closes:
-        socket.peer_closed.set()
-        await asyncio.wait_for(socket.closing.wait(), timeout=1.0)
-
-    first = asyncio.create_task(client.disconnect())
-    await asyncio.wait_for(socket.closing.wait(), timeout=1.0)
-    second = asyncio.create_task(client.disconnect())
-    await asyncio.sleep(0)
+    client, events = await _connect_to(socket, monkeypatch, browser_closes)
+    first, second = await _start_two_disconnects(client, socket)
 
     try:
         assert not first.done()
         assert not second.done()
         with pytest.raises(CDPConnectionError):
             await client.execute("Runtime.evaluate", timeout_seconds=0.01)
-        if cancel_waiter:
-            first.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await asyncio.wait_for(first, timeout=1.0)
-            assert not second.done()
     finally:
-        socket.finish_close.set()
-        await asyncio.wait_for(
-            asyncio.gather(first, second, return_exceptions=True), timeout=5.0
-        )
+        await _finish_close(socket, first, second)
 
     await asyncio.wait_for(second, timeout=1.0)
     assert not client.is_connected
@@ -278,3 +259,60 @@ async def test_disconnect_waits_for_shared_cleanup(
     with pytest.raises(CDPStreamClosedError):
         await events.next(timeout_seconds=1.0)
     await client.disconnect()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("browser_closes", [False, True])
+async def test_cancelling_one_disconnect_waiter_leaves_shared_cleanup_running(
+    monkeypatch: pytest.MonkeyPatch, browser_closes: bool
+) -> None:
+    socket = _ClosingWebSocket()
+    client, events = await _connect_to(socket, monkeypatch, browser_closes)
+    first, second = await _start_two_disconnects(client, socket)
+
+    try:
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(first, timeout=1.0)
+        assert not second.done()
+    finally:
+        await _finish_close(socket, first, second)
+
+    await asyncio.wait_for(second, timeout=1.0)
+    assert not client.is_connected
+    assert socket.close_calls == 1
+    with pytest.raises(CDPStreamClosedError):
+        await events.next(timeout_seconds=1.0)
+    await client.disconnect()
+
+
+async def _connect_to(
+    socket: _ClosingWebSocket, monkeypatch: pytest.MonkeyPatch, browser_closes: bool
+) -> tuple[CdpConnection, EventSubscription[_Event]]:
+    monkeypatch.setattr(websocket_module, "connect", AsyncMock(return_value=socket))
+    client = CdpConnection("ws://example")
+    await client.connect()
+    events = client.listen(_Event)
+    if browser_closes:
+        socket.peer_closed.set()
+        await asyncio.wait_for(socket.closing.wait(), timeout=1.0)
+    return client, events
+
+
+async def _start_two_disconnects(
+    client: CdpConnection, socket: _ClosingWebSocket
+) -> tuple[asyncio.Task[None], asyncio.Task[None]]:
+    first = asyncio.create_task(client.disconnect())
+    await asyncio.wait_for(socket.closing.wait(), timeout=1.0)
+    second = asyncio.create_task(client.disconnect())
+    await asyncio.sleep(0)
+    return first, second
+
+
+async def _finish_close(
+    socket: _ClosingWebSocket, first: asyncio.Task[None], second: asyncio.Task[None]
+) -> None:
+    socket.finish_close.set()
+    await asyncio.wait_for(
+        asyncio.gather(first, second, return_exceptions=True), timeout=5.0
+    )

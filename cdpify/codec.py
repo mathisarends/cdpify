@@ -1,14 +1,14 @@
 import logging
-import sys
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import MISSING, dataclass, fields, is_dataclass
 from enum import StrEnum
 from functools import cache
 from types import MappingProxyType, UnionType
-from typing import Any, TypeAliasType, Union, get_args, get_origin, get_type_hints
+from typing import Any, TypeAliasType, Union, get_args, get_origin
 
 from .error import CDPDecodeError
+from .shared.type_hints import is_any, is_dataclass_type, resolve_field_types
 from .unset import UNSET
 
 logger = logging.getLogger(__name__)
@@ -17,16 +17,14 @@ _CDP_ENABLED_METADATA_KEY = "cdp"
 _CDP_NAME_METADATA_KEY = "cdp_name"
 _strict_decoding: ContextVar[bool] = ContextVar("cdpify_strict_decoding", default=True)
 
-
-# Converts a non-None wire value; ``None`` means the value is used as is.
-_Decoder = Callable[[Any], Any] | None
+_PresentValueDecoder = Callable[[Any], Any]
 
 
 @dataclass(frozen=True, slots=True)
 class _FieldPlan:
     name: str
     cdp_name: str
-    decoder: _Decoder
+    decoder: _PresentValueDecoder | None
     init: bool
     required: bool
     wire_enabled: bool
@@ -115,7 +113,7 @@ def _compile_model(model_type: type) -> _ModelPlan:
     if not is_dataclass(model_type):
         raise TypeError(f"Expected a dataclass type, got {model_type!r}")
 
-    resolved_types = _resolve_field_types(model_type)
+    resolved_types = resolve_field_types(model_type)
     field_plans = tuple(
         _FieldPlan(
             name=model_field.name,
@@ -127,7 +125,7 @@ def _compile_model(model_type: type) -> _ModelPlan:
                 and model_field.default_factory is MISSING
             ),
             wire_enabled=model_field.metadata.get(_CDP_ENABLED_METADATA_KEY, True),
-            omit_none=not _is_any(resolved_types.get(model_field.name, Any)),
+            omit_none=not is_any(resolved_types.get(model_field.name, Any)),
         )
         for model_field in fields(model_type)
     )
@@ -147,39 +145,6 @@ def _compile_model(model_type: type) -> _ModelPlan:
     )
 
 
-def _resolve_field_types(model_type: type) -> dict[str, Any]:
-    try:
-        return get_type_hints(model_type)
-    except Exception:
-        # A single broken forward reference is enough to fail get_type_hints.
-        # Try each field separately so the other nested types still decode.
-        pass
-
-    module = sys.modules.get(model_type.__module__)
-    globalns = getattr(module, "__dict__", {}) if module else {}
-    resolved: dict[str, Any] = {}
-
-    for model_field in fields(model_type):
-        annotation = model_type.__annotations__.get(model_field.name, model_field.type)
-        if not isinstance(annotation, str):
-            resolved[model_field.name] = annotation
-            continue
-        try:
-            resolved[model_field.name] = eval(annotation, globalns)
-        except Exception as error:
-            # Evaluating user model annotations can raise arbitrary errors.
-            logger.warning(
-                "Cannot resolve type %r of %s.%s (%s); nested values stay raw",
-                annotation,
-                model_type.__qualname__,
-                model_field.name,
-                error,
-            )
-            resolved[model_field.name] = Any
-
-    return resolved
-
-
 def _encode_value(value: Any) -> Any:
     if value is UNSET:
         raise TypeError("UNSET is only valid for omitted fields")
@@ -194,18 +159,7 @@ def _encode_value(value: Any) -> Any:
     return value
 
 
-def _is_any(field_type: Any) -> bool:
-    if field_type is Any:
-        return True
-    if isinstance(field_type, TypeAliasType):
-        return _is_any(field_type.__value__)
-    return get_origin(field_type) in (Union, UnionType) and any(
-        _is_any(arg) for arg in get_args(field_type)
-    )
-
-
-def _build_decoder(field_type: Any) -> _Decoder:
-    """Build a converter for one annotation once, instead of per value."""
+def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
     if field_type is Any:
         return None
     if isinstance(field_type, TypeAliasType):
@@ -218,28 +172,19 @@ def _build_decoder(field_type: Any) -> _Decoder:
         candidates = [arg for arg in args if arg is not type(None)]
         if len(candidates) == 1:
             return _build_decoder(candidates[0])
-        model_type = next(filter(_is_dataclass_type, candidates), None)
-        return None if model_type is None else _model_decoder(model_type)
+        model_type = next(filter(is_dataclass_type, candidates), None)
+        return None if model_type is None else _lazy_model_decoder(model_type)
 
     if origin is list and args:
         item_decoder = _build_decoder(args[0])
-        if item_decoder is None:
-            return None
-        return lambda value: [
-            None if item is None else item_decoder(item) for item in value
-        ]
+        return None if item_decoder is None else _list_decoder(item_decoder)
 
     if origin is dict and len(args) == 2:
         item_decoder = _build_decoder(args[1])
-        if item_decoder is None:
-            return None
-        return lambda value: {
-            key: None if item is None else item_decoder(item)
-            for key, item in value.items()
-        }
+        return None if item_decoder is None else _dict_decoder(item_decoder)
 
-    if _is_dataclass_type(field_type):
-        return _model_decoder(field_type)
+    if is_dataclass_type(field_type):
+        return _lazy_model_decoder(field_type)
 
     if isinstance(field_type, type) and issubclass(field_type, StrEnum):
         return _enum_decoder(field_type)
@@ -247,35 +192,44 @@ def _build_decoder(field_type: Any) -> _Decoder:
     return None
 
 
-class _EnumValues(dict[str, StrEnum]):
-    """Resolve known values in dict's C path and construct unknowns on demand."""
+def _list_decoder(item_decoder: _PresentValueDecoder) -> _PresentValueDecoder:
+    def decode(values: list[Any]) -> list[Any]:
+        decoded = []
+        for item in values:
+            decoded.append(None if item is None else item_decoder(item))
+        return decoded
 
+    return decode
+
+
+def _dict_decoder(item_decoder: _PresentValueDecoder) -> _PresentValueDecoder:
+    def decode(values: dict[str, Any]) -> dict[str, Any]:
+        decoded = {}
+        for key, item in values.items():
+            decoded[key] = None if item is None else item_decoder(item)
+        return decoded
+
+    return decode
+
+
+class _KnownEnumMembers(dict[str, StrEnum]):
     def __init__(self, enum_type: type[StrEnum]) -> None:
         super().__init__(
             (member.value, member) for member in enum_type.__members__.values()
         )
         self._enum_type = enum_type
 
-    def __missing__(self, value: str) -> StrEnum:
-        # Do not retain unknown browser values in this process-wide lookup.
-        return self._enum_type(value)
+    def __missing__(self, unknown_value: str) -> StrEnum:
+        return self._enum_type(unknown_value)
 
 
 @cache
 def _enum_decoder(enum_type: type[StrEnum]) -> Callable[[str], StrEnum]:
-    return _EnumValues(enum_type).__getitem__
+    return _KnownEnumMembers(enum_type).__getitem__
 
 
-def _model_decoder(model_type: type) -> Callable[[Any], Any]:
-    # Resolved lazily so recursive models (e.g. a StackTrace parent) work.
+def _lazy_model_decoder(model_type: type) -> _PresentValueDecoder:
     def decode(value: Any) -> Any:
         return _decode_model(model_type, value) if isinstance(value, dict) else value
 
     return decode
-
-
-def _is_dataclass_type(field_type: Any) -> bool:
-    try:
-        return isinstance(field_type, type) and is_dataclass(field_type)
-    except TypeError:
-        return False

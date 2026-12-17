@@ -50,7 +50,6 @@ def test_deprecated_command_gets_decorator(simple_domain: Domain) -> None:
 
     assert "from cdpify.shared.decorators import deprecated" in output
     legacy_block = output.split("async def legacy_op")[0]
-    # The decorator must appear directly above the deprecated method
     assert legacy_block.rstrip().endswith(
         '@deprecated("Sample.legacyOp is deprecated")'
     )
@@ -114,6 +113,5 @@ def test_command_imports_include_enum_and_classes(simple_domain: Domain) -> None
 def test_kw_only_marker_appears_when_command_has_params(simple_domain: Domain) -> None:
     output = domain_generator.generate(simple_domain)
 
-    # Methods with params should have the `*` separator
     get_node_block = output.split("async def get_node(")[1].split(") ->")[0]
     assert "*," in get_node_block

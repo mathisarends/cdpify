@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 from unittest.mock import AsyncMock, call
@@ -81,7 +81,6 @@ class _Transport:
 
 
 async def _delivered(connection: CdpConnection) -> None:
-    """Wait until the connection has routed every event emitted so far."""
     async with connection.listen_raw("Test.delivered") as marker:
         connection.transport.emit(TransportEvent("Test.delivered", {}))
         await marker.next(timeout_seconds=1)
@@ -140,7 +139,7 @@ def test_connection_and_bound_client_have_distinct_lifetimes() -> None:
     assert connection_only.isdisjoint(dir(client))
     assert not hasattr(connection, "bind_session")
     with pytest.raises(AttributeError):
-        client.session_id = "session-2"  # type: ignore[misc]
+        client.session_id = "session-2"  # type: ignore[misc] -- Read-only property.
 
 
 @pytest.mark.asyncio
@@ -152,9 +151,9 @@ async def test_domains_cannot_be_reassigned_to_a_different_route() -> None:
     assert first.page is first.page
     assert first.page is not second.page
     with pytest.raises(AttributeError):
-        first.page = second.page  # type: ignore[misc]
+        first.page = second.page  # type: ignore[misc] -- Read-only property.
     with pytest.raises(AttributeError):
-        connection.page = first.page  # type: ignore[misc]
+        connection.page = first.page  # type: ignore[misc] -- Read-only property.
     await first.page.enable()
     await connection.page.enable()
     assert [c.kwargs["session_id"] for c in transport.execute.await_args_list] == [
@@ -193,7 +192,7 @@ async def test_low_level_execute_cannot_override_bound_session() -> None:
     session = CdpConnection(transport=transport).for_session("session-2")
 
     with pytest.raises(TypeError):
-        await session.execute("Page.enable", {}, None)  # type: ignore[call-arg]
+        await session.execute("Page.enable", {}, None)  # type: ignore[call-arg] -- Keyword-only timeout.
     transport.execute.assert_not_called()
 
     await session.execute(
@@ -207,7 +206,7 @@ async def test_low_level_execute_cannot_override_bound_session() -> None:
         timeout_seconds=None,
     )
     with pytest.raises(TypeError):
-        await session.execute(  # type: ignore[call-arg]
+        await session.execute(  # type: ignore[call-arg] -- Not a parameter.
             "Runtime.evaluate",
             session_id="another-session",
         )
@@ -579,9 +578,41 @@ async def test_events_from_every_scope_carry_the_client_of_their_route() -> None
         assert from_root.session_id is None
 
 
+async def _detach_worker(connection: CdpConnection, transport: _Transport) -> None:
+    transport.detach("worker")
+
+
+async def _detach_parent(connection: CdpConnection, transport: _Transport) -> None:
+    transport.detach("tab")
+
+
+async def _reconnect_and_reuse_the_worker_id(
+    connection: CdpConnection, transport: _Transport
+) -> None:
+    await connection.disconnect()
+    await connection.connect()
+    transport.attach("worker", "different-target")
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("end", ["detach", "parent", "reconnect"])
-async def test_buffered_event_keeps_its_original_target_and_parent(end: str) -> None:
+@pytest.mark.parametrize(
+    ("end_session", "parent_stays_open", "current_worker_target"),
+    [
+        pytest.param(_detach_worker, True, None, id="detach"),
+        pytest.param(_detach_parent, False, None, id="parent"),
+        pytest.param(
+            _reconnect_and_reuse_the_worker_id,
+            False,
+            "different-target",
+            id="reconnect",
+        ),
+    ],
+)
+async def test_buffered_event_keeps_its_original_target_and_parent(
+    end_session: Callable[[CdpConnection, _Transport], Awaitable[None]],
+    parent_stays_open: bool,
+    current_worker_target: str | None,
+) -> None:
     transport = _Transport()
     async with CdpConnection(transport=transport) as connection:
         async with connection.listen_all(_Event) as events:
@@ -590,12 +621,7 @@ async def test_buffered_event_keeps_its_original_target_and_parent(end: str) -> 
             transport.emit(TransportEvent("Test.event", {"value": 7}, "worker"))
             await _delivered(connection)
 
-            if end == "reconnect":
-                await connection.disconnect()
-                await connection.connect()
-                transport.attach("worker", "different-target")
-            else:
-                transport.detach("tab" if end == "parent" else "worker")
+            await end_session(connection, transport)
             await _delivered(connection)
 
             received = await events.next(timeout_seconds=1)
@@ -608,11 +634,9 @@ async def test_buffered_event_keeps_its_original_target_and_parent(end: str) -> 
             parent = worker.parent
             assert isinstance(parent, CdpClient)
             assert parent.target_id == "page-target"
-            assert parent.is_closed == (end != "detach")
-            if end == "detach":
-                assert parent is connection.for_session("tab")
-            if end == "reconnect":
-                assert connection.for_session("worker").target_id == "different-target"
+            assert parent.is_closed is not parent_stays_open
+            assert (parent is connection.for_session("tab")) is parent_stays_open
+            assert connection.for_session("worker").target_id == current_worker_target
             with pytest.raises(CDPSessionClosedError):
                 await worker.page.enable()
 

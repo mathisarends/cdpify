@@ -13,8 +13,8 @@ from cdpify.generator.schemas import Domain
 def test_custom_package_uses_its_own_lazy_domains(
     simple_domain: Domain, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Also find the venv's Ruff when pytest runs without shell activation.
-    monkeypatch.setenv("PATH", str(Path(sys.executable).parent), prepend=os.pathsep)
+    environment_scripts = Path(sys.executable).parent
+    monkeypatch.setenv("PATH", str(environment_scripts), prepend=os.pathsep)
     generator.generate_domains([simple_domain], tmp_path / "custom_domains")
     monkeypatch.syspath_prepend(tmp_path)
     try:

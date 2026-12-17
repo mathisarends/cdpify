@@ -1,5 +1,3 @@
-"""Shared helper to launch Chrome with remote debugging for the examples."""
-
 import json
 import shutil
 import subprocess
@@ -8,8 +6,6 @@ import time
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
-
-__all__ = ["get_ws_url"]
 
 _DEBUG_PORT = 9222
 _DEBUG_PORT_POLL_SECONDS = 0.2
@@ -39,13 +35,6 @@ _CHROME_CANDIDATES = [
 def _ensure_chrome_running(
     timeout_seconds: float = 10.0, start_url: str = "about:blank"
 ) -> None:
-    """Start Chrome with remote debugging enabled, unless it's already running.
-
-    The tab is opened directly on `start_url` rather than navigated there via
-    CDP afterwards: navigating away from about:blank/new-tab-page triggers a
-    renderer process swap (Site Isolation), which detaches the CDP session
-    that was attached to the old target.
-    """
     if _is_debug_port_open():
         return
 

@@ -22,11 +22,6 @@ def generate(domain: Domain) -> str:
 
     models = tuple(_build_models(domain.commands, ctx))
     uses_unset = any(field.uses_unset for field in model_fields(models))
-    # Cross-domain imports must remain runtime imports so that
-    # `get_type_hints()` (used by decode_cdp) can resolve forward
-    # references like `dom.Rect`. `from __future__ import annotations`
-    # defers annotation evaluation, avoiding the circular-import problem
-    # until first deserialization.
     return render_template(
         "commands.py.jinja2",
         header=HEADER,

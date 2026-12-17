@@ -53,8 +53,6 @@ def test_empty_domain_marker(empty_domain: Domain) -> None:
 
 
 def test_aliases_local_type_when_name_collides_with_event_enum() -> None:
-    """If a domain has a type whose name matches `{domain}Event`, the import
-    must be aliased to avoid shadowing the event enum class."""
     domain = Domain(
         domain="Page",
         types=[

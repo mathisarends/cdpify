@@ -36,8 +36,6 @@ async def _main() -> None:
         try:
             await asyncio.gather(*tasks)
         except asyncio.CancelledError:
-            # Ctrl+C cancels the _main task; KeyboardInterrupt only reaches
-            # the caller of asyncio.run().
             print("\n⏹️  Stopping...")
             raise
         finally:

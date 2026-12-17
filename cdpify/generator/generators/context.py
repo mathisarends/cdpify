@@ -7,12 +7,6 @@ _CROSS_DOMAIN_PATTERN = re.compile(r"\b([a-z][a-z0-9_]*)\.([A-Z][a-zA-Z0-9]*)\b"
 
 
 class GenerationContext:
-    """Tracks imports and type references discovered while generating one file.
-
-    A fresh context is created per `generate()` call, so generators stay
-    effectively stateless across domains.
-    """
-
     def __init__(self) -> None:
         self._cross_domain_refs: set[str] = set()
         self._local_type_refs: set[str] = set()

@@ -11,8 +11,6 @@ from .subscription import EventSubscription
 
 
 class EventRouter:
-    """Route transport events to listeners and track the sessions they belong to."""
-
     def __init__(
         self,
         *,
@@ -20,7 +18,6 @@ class EventRouter:
         overflow: OverflowPolicy = "error",
         on_session_closed: Callable[[str], None] | None = None,
     ) -> None:
-        # Validate the default even when no listeners are registered yet.
         validate_queue_options(max_queue_size, overflow=overflow)
         self._max_queue_size = max_queue_size
         self._overflow: OverflowPolicy = overflow
@@ -36,7 +33,6 @@ class EventRouter:
         return self._closed
 
     def open(self) -> None:
-        """Accept new listeners again, e.g. after a reconnect."""
         self._closed = False
 
     def ensure_session_open(self, session_id: str) -> None:
@@ -44,7 +40,6 @@ class EventRouter:
             raise CDPSessionClosedError(session_id)
 
     def session(self, session_id: str) -> SessionState:
-        """Return the state all clients of a session share; closed if it ended."""
         if not session_id:
             raise ValueError("session_id must not be empty")
         state = self._sessions.get(session_id)
@@ -58,7 +53,6 @@ class EventRouter:
         return state
 
     def close(self) -> None:
-        """End every session and, once its buffer is consumed, every listener."""
         if self._closed:
             return
         self._closed = True
@@ -77,19 +71,17 @@ class EventRouter:
             return False
         if event.method == "Target.attachedToTarget":
             self._record_attachment(event)
-        # A buffered event may outlive the session registry. Keep the route
-        # with the event without registering unknown IDs on raw-only streams.
-        route = self._sessions.get(event.session_id) if event.session_id else None
-        handled = await self._dispatcher.dispatch(event.method, event, session=route)
+        known_session = (
+            self._sessions.get(event.session_id) if event.session_id else None
+        )
+        handled = await self._dispatcher.dispatch(
+            event.method, event, session=known_session
+        )
         if event.method == "Target.detachedFromTarget":
-            # The envelope identifies the parent session, if there is one.
-            detached_id = event.params.get("sessionId")
-            if isinstance(detached_id, str):
-                self.close_session(detached_id)
+            self._record_detachment(event)
         return handled
 
     def close_session(self, session_id: str) -> None:
-        """End one session on either a detach reply or a detach notification."""
         if self._closed or session_id in self._detached_sessions:
             return
         self._detached_sessions.add(session_id)
@@ -99,15 +91,7 @@ class EventRouter:
         state = self._sessions.pop(session_id, None)
         if state is not None:
             self._end_session(state)
-        # Chrome ends the sessions attached through this one without a
-        # notification, because their parent can no longer receive it.
-        children = [
-            child.session_id
-            for child in self._sessions.values()
-            if child.parent_id == session_id
-        ]
-        for child_id in children:
-            self.close_session(child_id)
+        self._close_sessions_attached_through(session_id)
 
     def listen[T](
         self,
@@ -118,7 +102,6 @@ class EventRouter:
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[T]:
-        """Subscribe one ordered stream to every listed event type in a scope."""
         types_by_name = _resolve_event_types(event_types, event_name)
         return self._subscribe(
             tuple(types_by_name),
@@ -139,7 +122,6 @@ class EventRouter:
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[R]:
-        """Pair each event with its route, including sessions closed before read."""
         types_by_name = _resolve_event_types(event_types, event_name)
         decode = _decoder(types_by_name)
 
@@ -169,7 +151,6 @@ class EventRouter:
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[TransportEvent]:
-        """Subscribe to raw events. None matches every method in scope."""
         return self._subscribe(
             (method,),
             lambda event: TransportEvent(event.method, event.params, event.session_id),
@@ -245,14 +226,30 @@ class EventRouter:
         if not isinstance(session_id, str) or not session_id:
             return
         state = self.session(session_id)
-        # The envelope names the session that attached this one, if any.
-        state.parent = self.session(event.session_id) if event.session_id else None
+        attaching_session_id = event.session_id
+        state.parent = (
+            self.session(attaching_session_id) if attaching_session_id else None
+        )
         target_info = event.params.get("targetInfo")
         target_id = (
             target_info.get("targetId") if isinstance(target_info, dict) else None
         )
         if isinstance(target_id, str):
             state.target_id = target_id
+
+    def _record_detachment(self, event: TransportEvent) -> None:
+        detached_session_id = event.params.get("sessionId")
+        if isinstance(detached_session_id, str):
+            self.close_session(detached_session_id)
+
+    def _close_sessions_attached_through(self, parent_id: str) -> None:
+        orphaned_session_ids = [
+            child.session_id
+            for child in self._sessions.values()
+            if child.parent_id == parent_id
+        ]
+        for child_id in orphaned_session_ids:
+            self.close_session(child_id)
 
     def _end_session(self, state: SessionState) -> None:
         state.close()

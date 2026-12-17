@@ -38,6 +38,7 @@ class Transport(Protocol):
     async def disconnect(self) -> None:
         """Close the connection and release outstanding requests and event readers."""
 
+    # smelt: ignore-next[complexity/excess-positional-parameters] -- Published protocol.
     async def execute(
         self,
         method: str,
@@ -81,11 +82,6 @@ class CallbackTransport(Transport, Protocol):
 
 
 class EventParams(Mapping[str, Any]):
-    """A shallow snapshot shared by the transport, router and raw listeners.
-
-    Unlike a mapping proxy, this supports deepcopy and pickle.
-    """
-
     __slots__ = ("_data",)
 
     def __init__(self, params: Mapping[str, Any]) -> None:
@@ -104,5 +100,4 @@ class EventParams(Mapping[str, Any]):
         return repr(self._data)
 
     def items(self) -> ItemsView[str, Any]:
-        # Decoding walks every field. Avoid a Python lookup per key.
         return self._data.items()

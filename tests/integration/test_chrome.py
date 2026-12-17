@@ -1,5 +1,3 @@
-"""Run with pytest -m integration; CHROME_PATH can select the browser."""
-
 import asyncio
 import json
 import os
@@ -55,7 +53,6 @@ def browser_url(tmp_path_factory):
             try:
                 lines = port_file.read_text(encoding="utf-8").splitlines()
             except (FileNotFoundError, PermissionError):
-                # Chrome can still hold the file open while publishing the port.
                 lines = []
             if len(lines) >= 2:
                 port, path = lines[:2]
@@ -238,10 +235,9 @@ async def test_detach_releases_only_one_attachment(connection: CdpConnection) ->
 
 
 @pytest.mark.asyncio
-async def test_detach_after_closing_the_tab_never_fails(
+async def test_detach_after_closing_the_tab_never_fails_in_either_arrival_order(
     connection: CdpConnection,
 ) -> None:
-    # Whether Chrome still knows the session when the command arrives varies.
     for _ in range(20):
         tab = await page(connection)
         await tab.page.close()
