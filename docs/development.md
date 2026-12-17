@@ -27,6 +27,14 @@ listeners can share a decoded model, so copy it before editing. Smelt requires
 frozen, slotted dataclasses in the hand-written code it checks. It also checks
 that `import cdpify` keeps optional dependencies out of startup.
 
+Hand-written code and tests carry no comments and no module docstrings.
+Docstrings remain on Protocols and on the public API in `client.py`,
+`codec.py`, `error.py`, `events/subscription.py`, `transport.py` and
+`unset.py`, where editors show them. Put the reason for a non-obvious line into
+a name or a test, and its history into the commit message. A tool directive
+states its reason after ` -- `, as in `# noqa: BLE001 -- <reason>`. Smelt
+reports every other comment as an error.
+
 ## Setup
 
 The project uses [uv](https://docs.astral.sh/uv/):
