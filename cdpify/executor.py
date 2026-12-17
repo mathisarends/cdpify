@@ -22,8 +22,6 @@ class CommandExecutor(Protocol):
 
 
 class BoundCommandExecutor:
-    """Bind command execution to the root connection or one CDP session."""
-
     def __init__(
         self,
         transport: Transport,
@@ -61,20 +59,17 @@ class BoundCommandExecutor:
                 method=method,
                 params=params,
                 session_id=self._session_id,
-                # The client owns this deadline. Disable a second transport
-                # timer; standalone transport callers can still set a budget.
                 timeout_seconds=None,
             ),
         )
         if session is None:
             return await command
-        return await session.run(command)
+        return await session.run_until_closed(command)
 
 
 async def with_command_timeout[T](
     method: str, timeout_seconds: float | None, operation: Awaitable[T]
 ) -> T:
-    """Translate expiry of this command's deadline to CDPTimeoutError."""
     if timeout_seconds is None:
         return await operation
     deadline = asyncio.timeout(timeout_seconds)
@@ -82,8 +77,7 @@ async def with_command_timeout[T](
         async with deadline:
             return await operation
     except TimeoutError:
-        # Preserve errors from the transport and timeouts owned by an outer
-        # caller. Only translate expiration of this particular deadline.
-        if not deadline.expired():
+        timed_out_elsewhere = not deadline.expired()
+        if timed_out_elsewhere:
             raise
         raise CDPTimeoutError(f"{method} timed out after {timeout_seconds}s") from None

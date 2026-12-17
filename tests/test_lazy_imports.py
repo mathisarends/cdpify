@@ -47,7 +47,7 @@ def test_client_and_domain_annotations_are_resolvable_at_runtime() -> None:
     from cdpify import CdpClient, CdpConnection
     from cdpify.domains import DomainAccessors
 
-    connection = CdpConnection(transport=object())  # type: ignore[arg-type]
+    connection = CdpConnection(transport=object())  # type: ignore[arg-type] -- Never connected.
     client = connection.for_session("S1")
     assert get_type_hints(CdpConnection.attach)["return"] is CdpClient
     assert get_type_hints(CdpClient.session_id.fget)["return"] is str

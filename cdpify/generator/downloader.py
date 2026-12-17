@@ -7,7 +7,6 @@ from .schemas import CDPSpecs, ProtocolSpec
 
 
 def download_specs(destination: Path) -> CDPSpecs:
-    """Download the protocol specifications and save them to ``destination``."""
     destination.mkdir(parents=True, exist_ok=True)
 
     browser = _fetch("browser_protocol.json", destination)

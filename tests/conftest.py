@@ -13,7 +13,6 @@ from cdpify.generator.schemas import (
 
 @pytest.fixture
 def simple_domain() -> Domain:
-    """A small but realistic domain covering the common code paths."""
     return Domain(
         domain="Sample",
         types=[
@@ -74,7 +73,6 @@ def empty_domain() -> Domain:
 
 @pytest.fixture
 def cross_domain() -> Domain:
-    """Domain referencing types from another domain."""
     return Domain(
         domain="Animation",
         types=[

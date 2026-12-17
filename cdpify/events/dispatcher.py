@@ -31,11 +31,6 @@ class RawCDPEvent:
             object.__setattr__(self, "params", EventParams(self.params))
 
     def decode[T](self, event_type: type[T]) -> T:
-        """Decode lazily once per type; listeners share the cached model.
-
-        Treat the result as read-only, or copy it before making changes. The
-        cache lives only as long as this received event remains referenced.
-        """
         model = self._decoded.get(event_type, _NOT_DECODED)
         if model is _NOT_DECODED:
             model = decode_cdp(event_type, self.params)
@@ -117,7 +112,6 @@ class EventDispatcher:
         if not any(handler_groups):
             return False
 
-        # Only listeners need an event with a shared decode cache.
         if isinstance(event, TransportEvent):
             event = RawCDPEvent(event.params, event.session_id, method, session)
 
@@ -128,6 +122,5 @@ class EventDispatcher:
                     await handler(event)
                     any_handled = True
                 except Exception:
-                    # A failing handler must not block delivery to other listeners.
                     logger.exception("Event handler %r failed", handler)
         return any_handled

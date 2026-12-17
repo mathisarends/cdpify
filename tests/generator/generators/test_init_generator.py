@@ -52,10 +52,8 @@ def test_all_exports_sorted_and_complete(simple_domain: Domain) -> None:
 
 
 def test_short_import_uses_inline_form(simple_domain: Domain) -> None:
-    """Three or fewer names import inline, not as a block."""
     output = init.generate(simple_domain)
 
-    # types has 3 entries → should use inline form
     types_line = next(
         line.strip()
         for line in output.splitlines()
@@ -65,10 +63,8 @@ def test_short_import_uses_inline_form(simple_domain: Domain) -> None:
 
 
 def test_block_import_for_many_names(simple_domain: Domain) -> None:
-    """Four or more names should use the multi-line block form."""
     output = init.generate(simple_domain)
 
-    # types has 3 entries → inline; commands has 4+ entries → block
     commands_section = output.split("from .commands import")[1].split("from .events")[0]
     assert "(" in commands_section
     assert ")" in commands_section

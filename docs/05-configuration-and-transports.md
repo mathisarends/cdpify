@@ -102,7 +102,9 @@ await connection.disconnect()   # idempotent and safe to call concurrently
 `async with CdpConnection(...)` does the same. A connection can be reconnected after
 it has disconnected. On disconnect, event streams deliver what they have
 buffered and then end. Subscriptions and bound clients do not carry over to a
-new connection: subscribe and attach again after reconnecting.
+new connection: subscribe and attach again after reconnecting. Cancelling one
+caller of `disconnect()` does not interrupt the shutdown that other callers
+wait for.
 
 ## Transports
 
@@ -131,6 +133,8 @@ finally:
 
 Its `max_queue_size` and `overflow` options bound the buffer of its own
 `events()` stream with the same policies as connection subscriptions.
+`transport.dropped_events` counts the events that policy discarded from the
+current stream. A stream after a reconnect starts again at zero.
 Each call to `events()` binds to one connection, even if you start reading
 later. You can start a reader before the first `connect()`. It ends if that
 attempt fails or is cancelled. After reconnecting, call `events()` again.

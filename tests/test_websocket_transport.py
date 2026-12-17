@@ -184,8 +184,13 @@ async def test_client_forwards_explicit_connection_options(monkeypatch) -> None:
 
 
 def _set_environment_proxy(monkeypatch: pytest.MonkeyPatch, port: int) -> None:
-    # websockets prefers WS_PROXY, SOCKS_PROXY and HTTPS_PROXY to HTTP_PROXY.
-    for name in ("no_proxy", "ws_proxy", "socks_proxy", "https_proxy"):
+    variables_websockets_prefers_to_http_proxy = (
+        "no_proxy",
+        "ws_proxy",
+        "socks_proxy",
+        "https_proxy",
+    )
+    for name in variables_websockets_prefers_to_http_proxy:
         monkeypatch.delenv(name, raising=False)
         monkeypatch.delenv(name.upper(), raising=False)
     for name in ("http_proxy", "HTTP_PROXY"):
@@ -287,7 +292,6 @@ async def test_only_asyncio_loops_receive_the_address_delay(
     dial = AsyncMock(return_value=_ScriptedWebSocket([]))
     monkeypatch.setattr(websocket_module, "connect", dial)
     if is_uvloop:
-        # uvloop implements AbstractEventLoop only and rejects unknown options.
         uvloop_asyncio = SimpleNamespace(
             **vars(asyncio) | {"get_running_loop": asyncio.AbstractEventLoop}
         )

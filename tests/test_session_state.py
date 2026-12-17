@@ -55,13 +55,13 @@ class TestCommandsInFlight:
         reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         reply.set_result("done")
 
-        assert await state.run(_answered_by(reply)) == "done"
+        assert await state.run_until_closed(_answered_by(reply)) == "done"
 
     @pytest.mark.asyncio
     async def test_closing_interrupts_every_unanswered_command(self) -> None:
         state = SessionState("S1")
-        first = asyncio.create_task(state.run(_never_answered()))
-        second = asyncio.create_task(state.run(_never_answered()))
+        first = asyncio.create_task(state.run_until_closed(_never_answered()))
+        second = asyncio.create_task(state.run_until_closed(_never_answered()))
         await asyncio.sleep(0)
 
         state.close()
@@ -76,7 +76,7 @@ class TestCommandsInFlight:
     async def test_reply_delivered_just_before_closing_is_returned(self) -> None:
         state = SessionState("S1")
         reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        command = asyncio.create_task(state.run(_answered_by(reply)))
+        command = asyncio.create_task(state.run_until_closed(_answered_by(reply)))
         await asyncio.sleep(0)
 
         reply.set_result("closed the page")
@@ -87,7 +87,7 @@ class TestCommandsInFlight:
     @pytest.mark.asyncio
     async def test_cancellation_by_the_caller_is_not_relabelled(self) -> None:
         state = SessionState("S1")
-        command = asyncio.create_task(state.run(_never_answered()))
+        command = asyncio.create_task(state.run_until_closed(_never_answered()))
         await asyncio.sleep(0)
 
         command.cancel()
@@ -101,7 +101,7 @@ class TestCommandsInFlight:
         self,
     ) -> None:
         state = SessionState("S1")
-        command = asyncio.create_task(state.run(_never_answered()))
+        command = asyncio.create_task(state.run_until_closed(_never_answered()))
         await asyncio.sleep(0)
 
         state.close()
@@ -117,7 +117,7 @@ class TestCommandsInFlight:
 
         with pytest.raises(TimeoutError) as error:
             async with asyncio.timeout(0.01):
-                await state.run(_never_answered())
+                await state.run_until_closed(_never_answered())
 
         assert not isinstance(error.value, CDPSessionClosedError)
         assert state.is_closed is False
@@ -128,7 +128,7 @@ class TestCommandsInFlight:
 
         async def recover() -> str:
             try:
-                await state.run(_never_answered())
+                await state.run_until_closed(_never_answered())
             except CDPSessionClosedError:
                 await asyncio.sleep(0)
                 return "recovered"

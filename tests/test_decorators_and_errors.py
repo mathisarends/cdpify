@@ -135,4 +135,4 @@ async def test_deprecated_coroutine_function_stays_awaitable() -> None:
 
 def test_deprecated_requires_a_message() -> None:
     with pytest.raises(TypeError):
-        deprecated(lambda: None)  # type: ignore[arg-type]
+        deprecated(lambda: None)  # type: ignore[arg-type] -- The message is missing.

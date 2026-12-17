@@ -1,5 +1,3 @@
-"""Runtime behavior shared by generated CDP models and events."""
-
 import importlib
 import pkgutil
 from dataclasses import fields, is_dataclass
@@ -98,9 +96,6 @@ class TestGeneratedModels:
 
 
 class TestAcronymFieldNames:
-    """Field names come from the generator's snake case; from_cdp has to use
-    the same one. A mismatch is silent — the field just stays None."""
-
     def test_fills_field_behind_an_acronym_wire_key(self) -> None:
         node = decode_cdp(
             AXNode, {"nodeId": "1", "ignored": False, "backendDOMNodeId": 42}

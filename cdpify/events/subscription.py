@@ -11,23 +11,6 @@ from .dispatcher import RawCDPEvent
 
 
 class EventSubscription[T]:
-    """A stream of events that is registered as soon as it is created.
-
-    Events that arrive between creating the subscription and reading from it are
-    buffered, so it is safe to subscribe first and then trigger the event::
-
-        async with client.listen(LoadEventFiredEvent) as events:
-            await client.page.navigate(url="https://example.com")
-            event = await events.next(timeout_seconds=10)
-
-    Iterating with ``async for`` drains buffered events and ends when the
-    connection closes or the subscribed session detaches. Leaving the
-    ``async with`` block or calling :meth:`aclose` unsubscribes immediately.
-
-    Listeners for the same incoming event and event type share one decoded
-    model. Treat it as read-only, or use ``copy.deepcopy`` before changing it.
-    """
-
     def __init__(
         self,
         buffer: EventQueue[RawCDPEvent],
@@ -64,24 +47,13 @@ class EventSubscription[T]:
 
     @property
     def closed(self) -> bool:
-        """Whether the stream has ended and no further events will be returned."""
         return self._ended or self._buffer.drained
 
     @property
     def dropped_events(self) -> int:
-        """Number of events discarded by the configured overflow policy."""
         return self._buffer.dropped_events
 
     async def next(self, timeout_seconds: float | None | UnsetType = UNSET) -> T:
-        """Wait for the next event.
-
-        Omit ``timeout_seconds`` to use the subscription's default. Pass ``None``
-        to wait forever or ``0`` to read only an already buffered event.
-
-        Raises:
-            TimeoutError: No event arrived within ``timeout_seconds`` seconds.
-            CDPStreamClosedError: The stream ended before another event arrived.
-        """
         event = await self._receive(
             self._timeout_seconds if timeout_seconds is UNSET else timeout_seconds
         )
@@ -90,7 +62,6 @@ class EventSubscription[T]:
         return self._convert(event)
 
     async def aclose(self) -> None:
-        """Unsubscribe and end the stream, dropping buffered events."""
         if self._ended:
             return
         self._ended = True

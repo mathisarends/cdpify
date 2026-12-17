@@ -6,8 +6,6 @@ from .downloader import download_specs
 from .generator import generate_domains
 from .schemas import CDPSpecs, Domain
 
-__all__ = ["main"]
-
 _PROJECT_ROOT = Path(__file__).parents[2]
 _DEFAULT_SPEC_DIR = _PROJECT_ROOT / "specs"
 _DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "domains"

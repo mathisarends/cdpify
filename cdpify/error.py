@@ -6,21 +6,13 @@ from functools import partial
 from typing import Any, Self
 
 
-class CDPError(Exception):
-    """Base class for all cdpify errors."""
-
-    # Copying and unpickling call the class with self.args, which holds only the
-    # message. A subclass with its own constructor parameters therefore needs a
-    # __reduce__ that returns them.
+class CDPError(Exception): ...
 
 
-class CDPConnectionError(CDPError):
-    """The connection to the browser could not be used or was closed."""
+class CDPConnectionError(CDPError): ...
 
 
 class CDPSessionClosedError(CDPConnectionError):
-    """The target session detached or its connection ended."""
-
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
         super().__init__(f"Session {session_id!r} is closed")
@@ -30,8 +22,6 @@ class CDPSessionClosedError(CDPConnectionError):
 
 
 class CDPCommandError(CDPError):
-    """The browser rejected a command."""
-
     def __init__(
         self,
         method: str,
@@ -62,17 +52,13 @@ class CDPCommandError(CDPError):
         )
 
 
-class CDPTimeoutError(CDPError, TimeoutError):
-    """A command did not receive a response in time."""
+class CDPTimeoutError(CDPError, TimeoutError): ...
 
 
-class CDPStreamClosedError(CDPError):
-    """An event subscription ended before the next event arrived."""
+class CDPStreamClosedError(CDPError): ...
 
 
 class CDPEventOverflowError(CDPError):
-    """An event buffer exceeded its limit and the subscription was terminated."""
-
     def __init__(self, max_queue_size: int, dropped_events: int) -> None:
         self.max_queue_size = max_queue_size
         self.dropped_events = dropped_events
@@ -87,8 +73,6 @@ class CDPEventOverflowError(CDPError):
 
 
 class CDPDecodeError(CDPError):
-    """A CDP payload is missing fields required by its generated model."""
-
     def __init__(
         self,
         model_type: type,
@@ -114,7 +98,6 @@ class CDPDecodeError(CDPError):
 
 
 def deprecated_exception(name: str) -> type[CDPError] | None:
-    """Return the replacement for a deprecated exception name, with a warning."""
     replacement = _DEPRECATED_NAMES.get(name)
     if replacement is not None:
         warnings.warn(

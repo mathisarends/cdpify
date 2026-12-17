@@ -1,5 +1,3 @@
-"""Render Python type annotations from CDP parameter definitions."""
-
 from cdpify.generator.schemas import Parameter
 from cdpify.shared.naming import to_snake_case
 

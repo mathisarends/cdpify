@@ -129,11 +129,11 @@ async def test_execute_delegates_to_transport() -> None:
     client = CdpConnection(transport=transport)
 
     with pytest.raises(TypeError):
-        await client.execute("Page.enable", {}, None)  # type: ignore[call-arg]
+        await client.execute("Page.enable", {}, None)  # type: ignore[call-arg] -- Keyword-only timeout.
     assert transport.executions == []
 
     with pytest.raises(TypeError):
-        await client.execute("Page.enable", session_id="S1")  # type: ignore[call-arg]
+        await client.execute("Page.enable", session_id="S1")  # type: ignore[call-arg] -- Not a parameter.
     result = await client.for_session("S1").execute(
         "Runtime.evaluate",
         {"expression": "6 * 7"},
@@ -181,8 +181,6 @@ async def test_connect_and_disconnect_manage_transport() -> None:
 
 
 class _FailingTransport(_FakeTransport):
-    """Fail the first disconnect() and optionally keep the connection open."""
-
     def __init__(self, *, stays_open: bool) -> None:
         super().__init__()
         self.stays_open = stays_open
@@ -208,14 +206,13 @@ class _FailingCallbackTransport(_FailingTransport):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("stays_open", [False, True])
 @pytest.mark.parametrize(
     "transport_type", [_FailingTransport, _FailingCallbackTransport]
 )
 async def test_connection_is_reusable_after_transport_fails_to_disconnect(
-    transport_type: type[_FailingTransport], stays_open: bool
+    transport_type: type[_FailingTransport],
 ) -> None:
-    transport = transport_type(stays_open=stays_open)
+    transport = transport_type(stays_open=False)
     transport.finish_close.set()
     connection = CdpConnection(transport=transport)
     async with asyncio.timeout(5):
@@ -223,17 +220,40 @@ async def test_connection_is_reusable_after_transport_fails_to_disconnect(
 
         with pytest.raises(OSError, match="close failed"):
             await connection.disconnect()
-        if stays_open:
-            with pytest.raises(CDPConnectionError, match="Already connected"):
-                await connection.connect()
-            await connection.disconnect()
         assert not connection.is_connected
 
         await connection.connect()
         assert connection.is_connected
         await connection.disconnect()
 
-    assert transport.disconnects == (3 if stays_open else 2)
+    assert transport.disconnects == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "transport_type", [_FailingTransport, _FailingCallbackTransport]
+)
+async def test_disconnect_retries_a_transport_that_stayed_open_after_failing(
+    transport_type: type[_FailingTransport],
+) -> None:
+    transport = transport_type(stays_open=True)
+    transport.finish_close.set()
+    connection = CdpConnection(transport=transport)
+    async with asyncio.timeout(5):
+        await connection.connect()
+
+        with pytest.raises(OSError, match="close failed"):
+            await connection.disconnect()
+        with pytest.raises(CDPConnectionError, match="Already connected"):
+            await connection.connect()
+        await connection.disconnect()
+        assert not connection.is_connected
+
+        await connection.connect()
+        assert connection.is_connected
+        await connection.disconnect()
+
+    assert transport.disconnects == 3
 
 
 @pytest.mark.asyncio

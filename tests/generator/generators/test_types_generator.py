@@ -23,7 +23,6 @@ def test_optional_any_uses_unset_and_retains_explicit_null() -> None:
     namespace = {}
     exec(types.generate(domain), namespace)
     model = namespace["Argument"]
-    # exec() has no importable module; its annotations are resolved explicitly.
     model.__annotations__ = {"value": Any, "extra_value": Any}
     assert model().value is UNSET
     assert "value: Any | UnsetType = UNSET" in types.generate(domain)

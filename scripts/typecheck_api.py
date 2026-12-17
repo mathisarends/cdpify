@@ -1,5 +1,3 @@
-"""Static regression checks for the installed, public developer API."""
-
 from collections.abc import Mapping
 from typing import Any, assert_type
 
@@ -15,6 +13,7 @@ from cdpify.domains.network import LoadingFinishedEvent, RequestWillBeSentEvent
 from cdpify.domains.runtime import CallArgument, EvaluateResult
 
 
+# smelt: ignore-next[idioms/prefer-callable-instance] -- Implements CommandExecutor.
 class _Executor:
     async def execute(
         self, *, method: str, params: dict[str, Any] | None
@@ -22,6 +21,7 @@ class _Executor:
         return {}
 
 
+# smelt: ignore-next[complexity/unused-definition] -- Only Pyright reads it.
 async def _check_public_api(url: str) -> None:
     async with CdpConnection(url) as connection:
         assert_type(connection, CdpConnection)

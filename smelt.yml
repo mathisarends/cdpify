@@ -1,16 +1,15 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.25.0/smelt.schema.json
-version: 3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.26.0/smelt.schema.json
+version: 4
 project:
   root_packages: [cdpify, examples, scripts]
   source_roots: ["."]
   test_roots: [tests]
   exclude:
-    - path: build/**
-      reason: Local setuptools build artifacts duplicate the packaged sources.
-    - path: cdpify/domains/**
-      reason: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
+    build/**: Local setuptools build artifacts duplicate the packaged sources.
+    cdpify/domains/**: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
 
 architecture:
+  default_third_party: deny
   packages:
     events:
       match: cdpify.events
@@ -25,6 +24,16 @@ architecture:
     domain-renderers:
       match: cdpify.generator.generators
       public: [".", accessors, annotations, commands, context, docstrings, domain, events, init, names, types]
+    generator:
+      match: cdpify.generator
+      public_symbols:
+        - names: [__main__.main]
+          reason: python -m cdpify.generator runs it.
+    examples:
+      match: examples
+      public_symbols:
+        - names: [_chrome.get_ws_url]
+          reason: The example scripts import it by its script-local module name.
   importers:
     jinja2:
       only: [cdpify.generator.rendering]
@@ -36,18 +45,19 @@ architecture:
       only: [cdpify.generator.schemas]
       reason: The schema module validates CDP specs before rendering.
     websockets:
-      only: [cdpify.transports.websocket]
+      only: [cdpify.transports.endpoint, cdpify.transports.websocket]
       reason: The optional WebSocket transport owns the connection to the browser.
   optional_imports:
-    generator:
-      entries: [cdpify]
-      imports: [jinja2, pydantic]
-    orjson:
-      entries: [cdpify, cdpify.transports.websocket]
-      imports: [orjson]
-    websocket:
-      entries: [cdpify, cdpify.transports]
-      imports: [websockets]
+    default_entries: [cdpify]
+    extras:
+      generator:
+        imports: [jinja2, pydantic]
+      orjson:
+        add_entries: [cdpify.transports.websocket]
+        imports: [orjson]
+      websocket:
+        add_entries: [cdpify.transports]
+        imports: [websockets]
   import_graph:
     # Excluded generated imports resolve to their nearest analyzed package.
     # Check cycles between layers at that level of resolution.
@@ -57,136 +67,159 @@ architecture:
     client:
       modules: [cdpify]
       may_depend_on: [runtime, websocket, shared]
-      third_party: {default: deny}
     runtime:
       modules: [cdpify.codec, cdpify.error, cdpify.events, cdpify.event_queue, cdpify.executor, cdpify.transport, cdpify.unset]
       may_depend_on: [shared]
-      third_party: {default: deny}
     websocket:
       modules: [cdpify.transports]
       may_depend_on: [runtime, shared]
-      third_party: {default: deny, allow: [websockets, orjson]}
+      third_party: {allow: [websockets, orjson]}
     shared:
       modules: [cdpify.shared]
-      third_party: {default: deny}
+      may_depend_on: []
     generator:
       modules: [cdpify.generator]
       may_depend_on: [renderers, schema, shared]
-      third_party: {default: deny}
     renderers:
       modules: [cdpify.generator.generators]
       may_depend_on: [templates, schema, shared]
-      third_party: {default: deny}
     templates:
       modules: [cdpify.generator.rendering]
-      third_party: {default: deny, allow: [jinja2]}
+      may_depend_on: []
+      third_party: {allow: [jinja2]}
     schema:
       modules: [cdpify.generator.schemas]
-      third_party: {default: deny, allow: [pydantic]}
+      may_depend_on: []
+      third_party: {allow: [pydantic]}
     tooling:
       modules: [examples, scripts.typecheck_api]
       may_depend_on: [client, runtime]
       # The example scripts import their sibling _chrome module by its script-local name.
-      third_party: {default: deny, allow: [_chrome]}
+      third_party: {allow: [_chrome]}
     generation-check:
       modules: [scripts]
       may_depend_on: [generator, schema]
-      third_party: {default: deny}
 
 style:
+  comments: forbid
+  docstrings: interfaces
+  module_docstrings: forbid
   imports: {style: relative, max_relative_level: 1}
   file_naming: {yaml_extension: yml}
+  future_annotations: when-needed
   type_dispatch: {style: match}
-  forbidden_names: [helpers, misc, utils]
+  forbidden_names: [common, helpers, misc, utils]
   dataclass_options: [frozen, slots]
   reexports: all
   str_enum_values: explicit
 
 rules:
   architecture/uncovered-source: error
+  architecture/unclassified-module: error
   architecture/forbidden-layer-dependency: error
   architecture/shared-imports-feature: error
   architecture/import-cycle: error
+
+  api/deep-reexport: error
+  api/foreign-reexport: error
   api/forbidden-module-import: error
+  api/misplaced-dunder-all: error
   api/missing-required-module: error
-  api/prefer-facade-import: warning
-  api/deep-reexport: on
-  api/foreign-reexport: on
-  api/reexport-only-module: on
-  layout/import-style-convention: error
-  complexity/excess-module-imports: {severity: hint, max: 10}
+  api/prefer-facade-import: error
+  api/reexport-convention: error
+  api/reexport-only-module: error
+
+  visibility/foreign-private-access: error
+  visibility/prefer-private-symbol: error
+  visibility/redundant-private-delegate: error
+
+  layout/callee-before-caller: error
   layout/definition-order: error
   layout/file-name-convention: error
+  layout/forbidden-comment: error
+  layout/forbidden-docstring: error
+  layout/import-style-convention: error
+  layout/misplaced-module-logger: error
+  layout/misplaced-private-constant: error
+  layout/misplaced-static-helper: error
+  layout/missing-interface-docstring: error
+  layout/module-docstring-convention: error
   layout/module-name-convention: error
-  layout/misplaced-static-helper: hint
-  layout/callee-before-caller: warning
-  layout/misplaced-private-constant: warning
-  layout/misplaced-module-logger: warning
-  layout/redundant-comment: on
-  layout/redundant-module-name: on
-  visibility/prefer-private-symbol: warning
-  visibility/foreign-private-access: error
-  api/reexport-convention: warning
-  visibility/redundant-private-delegate: hint
+  layout/redundant-comment: error
+  layout/redundant-module-name: error
+
   complexity/duplicate-function: error
+  complexity/duplicate-parameter-group: error
+  complexity/excess-attribute-depth: error
+  complexity/excess-comprehension-steps: {severity: error, max: 1}
+  complexity/excess-constructor-decisions: error
+  complexity/excess-constructor-parameters: error
+  complexity/excess-module-imports: {severity: error, max: 10}
+  complexity/excess-positional-parameters: {severity: error, max: 3}
+  complexity/excess-private-definitions: {severity: error, max: 12}
   complexity/forbidden-nested-conditional: error
-  complexity/excess-positional-parameters: {severity: warning, max: 4}
-  complexity/inline-call-argument: warning
-  complexity/excess-attribute-depth: hint
-  complexity/excess-constructor-decisions: warning
-  complexity/duplicate-parameter-group: on
-  complexity/excess-private-definitions: on
-  idioms/fallback-on-falsy-value: warning
-  typing/deprecated-async-contextmanager-return: warning
-  typing/duplicate-literal-type: warning
-  typing/prefer-unquoted-annotations: warning
-  typing/prefer-inline-type-parameters: warning
-  typing/implicit-keyword-contract: on
-  typing/literal-duplicates-enum: on
-  modeling/anonymous-tuple-record: warning
-  modeling/anonymous-dict-return: on
-  modeling/dataclass-field-mutation: warning
-  modeling/missing-dataclass-option: warning
-  modeling/duplicate-class-name: warning
-  modeling/implicit-duration-unit: error
-  modeling/mutable-field-in-frozen-dataclass: warning
-  modeling/str-enum-value-convention: warning
-  modeling/redundant-str-enum-value: hint
-  modeling/forbidden-class-affix: error
-  modeling/prefer-str-enum-discriminator: hint
-  modeling/prefer-error-name: on
-  modeling/parallel-record-fields: hint
+  complexity/inline-call-argument: error
+  complexity/inline-constructor-receiver: error
+  complexity/unused-definition: error
+
   idioms/bundled-instance-assignment: error
-  idioms/prefer-match-type-dispatch: hint
-  idioms/redundant-name-alias: warning
-  layout/missing-interface-docstring: warning
-  idioms/missing-broad-except-reason: warning
-  idioms/duplicate-narrowing-assert: warning
-  idioms/loop-invariant-collection: warning
-  idioms/conditional-dict-unpacking: on
-  idioms/redundant-getattr: on
+  idioms/conditional-dict-unpacking: error
+  idioms/duplicate-narrowing-assert: error
+  idioms/fallback-on-falsy-value: error
+  idioms/loop-invariant-collection: error
+  idioms/prefer-callable-instance: error
+  idioms/prefer-match-type-dispatch: error
+  idioms/redundant-getattr: error
+  idioms/redundant-name-alias: error
+
+  typing/deprecated-async-contextmanager-return: error
+  typing/duplicate-literal-type: error
+  typing/implicit-keyword-contract: error
+  typing/literal-duplicates-enum: error
+  typing/prefer-inline-type-parameters: error
+  typing/prefer-unquoted-annotations: error
+  typing/redundant-future-annotations: error
+
+  modeling/anonymous-dict-return: error
+  modeling/anonymous-tuple-record: error
+  modeling/dataclass-field-mutation: error
+  modeling/duplicate-class-name: error
+  modeling/forbidden-class-affix: error
+  modeling/implicit-duration-unit: error
+  modeling/missing-dataclass-option: error
+  modeling/mutable-field-in-frozen-dataclass: error
+  modeling/parallel-record-fields: error
+  modeling/prefer-error-name: error
+  modeling/prefer-str-enum-discriminator: error
+  modeling/redundant-str-enum-value: error
+  modeling/str-enum-value-convention: error
+
+  tests/duplicate-test-double: error
+  tests/echoed-expectation: error
+  tests/excess-patches: {severity: error, max: 2}
+  tests/fixture-shadowing: error
+  tests/independent-case-loop: error
+  tests/inline-cleanup: {severity: error, repeated_cleanup: {}}
+  tests/missing-await-assertion: error
+  tests/missing-mock-spec: error
+  tests/missing-outcome-check: error
+  tests/missing-skip-reason: error
+  tests/nondeterministic-data: error
+  tests/parameter-dependent-branch: error
   tests/private-access: error
   tests/string-patch-target: error
-  tests/excess-patches: {severity: error, max: 2}
-  tests/missing-outcome-check: warning
+  tests/stubbed-subject: error
+  tests/unbounded-wait: error
   tests/vacuous-assertion: error
-  tests/unbounded-wait: warning
-  tests/missing-await-assertion: warning
-  tests/independent-case-loop: hint
-  tests/nondeterministic-data: warning
-  tests/inline-cleanup: {repeated_cleanup: {}}
-  tests/duplicate-test-double: on
-  tests/fixture-shadowing: on
-  tests/missing-mock-spec: on
-  tests/missing-skip-reason: on
+
+  meta/missing-tool-suppression-reason: error
+  meta/unused-allowance: error
+  meta/unused-suppression: error
+  meta/missing-suppression-reason: error
+  meta/missing-rule-policy: error
 
 ignore:
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.
-overrides:
-  generator:
-    match: cdpify.generator
-    rules:
-      complexity/excess-comprehension-steps: warning
-      complexity/excess-positional-parameters: {severity: warning, max: 3}
+

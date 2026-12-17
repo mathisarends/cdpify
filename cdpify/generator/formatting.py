@@ -3,7 +3,6 @@ from pathlib import Path
 
 
 def format_python_tree(directory: Path) -> None:
-    """Format and lint-fix a generated Python source tree with Ruff."""
     _run_ruff(directory, "format")
     _run_ruff(directory, "check", "--fix")
 

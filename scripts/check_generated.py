@@ -1,5 +1,3 @@
-"""Check generated modules against bundled specs, or regenerate with --write."""
-
 import argparse
 import tempfile
 from pathlib import Path
@@ -9,8 +7,12 @@ from cdpify.generator.schemas import CDPSpecs, ProtocolSpec
 
 
 def _main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true")
+    parser = argparse.ArgumentParser(
+        description="Check generated modules against the bundled specs."
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="regenerate instead of checking"
+    )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     committed = (root / "cdpify/domains").resolve()
@@ -31,9 +33,9 @@ def _main() -> None:
         generate_domains(specs.all_domains, committed)
         return
     with tempfile.TemporaryDirectory(prefix="cdpify-generated-") as directory:
-        temporary = Path(directory).resolve()
+        temporary = Path(directory)
         generated = (temporary / "domains").resolve()
-        assert generated.is_relative_to(temporary)
+        assert generated.is_relative_to(temporary.resolve())
         generate_domains(specs.all_domains, generated)
         expected = _sources(generated)
         actual = _sources(committed)

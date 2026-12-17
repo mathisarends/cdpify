@@ -56,7 +56,6 @@ class FieldView:
 
     @property
     def needs_field(self) -> bool:
-        """Whether the declaration needs ``field()`` to keep the CDP wire name."""
         return self.cdp_name is not None and self.cdp_name != self.name
 
     @property
@@ -172,6 +171,5 @@ def model_fields(
 
 
 def dataclass_import(models: Iterable[ModelView | TypeDefinitionView]) -> str:
-    """Import ``field`` only when a generated declaration uses it."""
     uses_field = any(field.needs_field for field in model_fields(models))
     return f"from dataclasses import dataclass{', field' if uses_field else ''}"
