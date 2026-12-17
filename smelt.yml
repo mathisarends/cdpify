@@ -222,13 +222,4 @@ ignore:
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.
-  - rule: layout/forbidden-docstring
-    paths:
-      - cdpify/client.py
-      - cdpify/codec.py
-      - cdpify/error.py
-      - cdpify/events/subscription.py
-      - cdpify/transport.py
-      - cdpify/unset.py
-    reason: Users read the public API documentation in their editors. Private definitions in these modules carry no docstrings.
 

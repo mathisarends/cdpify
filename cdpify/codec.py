@@ -39,7 +39,6 @@ class _ModelPlan:
 
 
 def encode_cdp(model: Any) -> dict[str, Any]:
-    """Serialize a generated CDP dataclass to its wire representation."""
     plan = _compile_model(type(model))
     encoded: dict[str, Any] = {}
 
@@ -60,12 +59,6 @@ def decode_cdp[T](
     *,
     strict: bool = True,
 ) -> T:
-    """Construct a CDP dataclass, rejecting missing required fields by default.
-
-    ``strict=False`` fills missing required fields with None and logs a warning,
-    including in nested models. Extra wire fields are always ignored. This is
-    structural decoding, not validation of primitive values against a schema.
-    """
     token = _strict_decoding.set(strict)
     try:
         return _decode_model(model_type, data)

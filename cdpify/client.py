@@ -19,12 +19,6 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class ReceivedEvent[T]:
-    """A typed CDP event together with the route it arrived on.
-
-    ``client`` sends commands on that route: the client bound to
-    ``session_id``, or the connection itself for a root event.
-    """
-
     value: T
     session_id: str | None
     client: CdpClient | CdpConnection
@@ -44,11 +38,6 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
         *,
         timeout_seconds: float | None | UnsetType = UNSET,
     ) -> dict[str, Any]:
-        """Send a wire-format command on the same route as the generated methods.
-
-        Omit timeout_seconds to inherit the connection's command deadline.
-        Pass None to disable the deadline for this call.
-        """
         return await self._executor.execute(
             method=method, params=params, timeout_seconds=timeout_seconds
         )
@@ -61,20 +50,6 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[T]:
-        """Subscribe to events from this connection or bound session only.
-
-        Pass a generated event class such as ``RequestWillBeSentEvent`` or a
-        custom dataclass with ``event_name``. Several classes share one stream
-        that yields their events in the order Chrome sent them.
-        ``timeout_seconds`` limits each read.
-        ``max_queue_size`` overrides the connection's default for this stream.
-        Zero is unlimited. Full buffers terminate the stream with
-        CDPEventOverflowError by default. Explicit overflow="drop_oldest"
-        discards older events instead. Neither policy blocks command responses.
-        See EventSubscription.dropped_events for the count of discarded events.
-        Matching listeners share the same decoded model. Copy it for
-        changes that should be private to this listener.
-        """
         return self._event_router.listen(
             *event_types,
             session_id=self._executor.session_id,
@@ -92,12 +67,6 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[TransportEvent]:
-        """Listen to undecoded events in this root/session scope.
-
-        None matches all methods. Values carry the wire method, a read-only
-        parameter mapping and the session ID. Subscribe before triggering events.
-        The lifetime, overflow and read-only data rules match listen().
-        """
         return self._event_router.listen_raw(
             method,
             session_id=self._executor.session_id,
@@ -108,11 +77,6 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
 
 
 class CdpConnection(_CdpEndpoint):
-    """Own a CDP transport and send commands directly to its root endpoint.
-
-    Use attach() or for_session() to obtain a client for one target session.
-    """
-
     # smelt: ignore-next[complexity/excess-constructor-parameters] -- Published options.
     def __init__(
         self,
@@ -199,10 +163,6 @@ class CdpConnection(_CdpEndpoint):
                 self._event_loop_task = asyncio.create_task(self._run_event_loop())
 
     async def disconnect(self) -> None:
-        """Close once; cancellation of a waiter does not interrupt cleanup.
-
-        If the transport fails and stays connected, the next call tries again.
-        """
         async with self._connection_lock:
             task = self._disconnect_task
             if task is None or (task.done() and self.is_connected):
@@ -213,7 +173,6 @@ class CdpConnection(_CdpEndpoint):
         task.result()
 
     async def attach(self, target_id: str) -> CdpClient:
-        """Create a new flat session for a target without changing tab focus."""
         router_of_request = self._event_router
         attached = await self.target.attach_to_target(target_id=target_id, flatten=True)
         router_of_request.ensure_session_open(attached.session_id)
@@ -222,11 +181,6 @@ class CdpConnection(_CdpEndpoint):
         return self.for_session(attached.session_id)
 
     def for_session(self, session_id: str) -> CdpClient:
-        """Return the client of a session ID, for example after auto-attach.
-
-        This sends no command. An open session always has the same client, so
-        its cached domains and its state are shared by everyone who asks.
-        """
         client = self._clients.get(session_id)
         if client is None:
             client = CdpClient(self, session_id)
@@ -242,11 +196,6 @@ class CdpConnection(_CdpEndpoint):
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[ReceivedEvent[T]]:
-        """Subscribe to matching events from the root and every target session.
-
-        Accepts the same arguments as :meth:`listen`. Each event carries the
-        client of its session, ready for the commands that answer it.
-        """
         router = self._event_router
 
         def received(value: T, session_id: str | None) -> ReceivedEvent[T]:
@@ -276,7 +225,6 @@ class CdpConnection(_CdpEndpoint):
         max_queue_size: int | None = None,
         overflow: OverflowPolicy | None = None,
     ) -> EventSubscription[TransportEvent]:
-        """Listen to raw events from the root and every target session."""
         return self._event_router.listen_raw(
             method,
             session_id=None,
@@ -338,11 +286,6 @@ class CdpConnection(_CdpEndpoint):
 
 
 class CdpClient(_CdpEndpoint):
-    """Send commands and receive events on a single flat CDP session.
-
-    Obtain a client from CdpConnection.attach() or CdpConnection.for_session().
-    """
-
     def __init__(
         self,
         connection: CdpConnection,
@@ -363,24 +306,14 @@ class CdpClient(_CdpEndpoint):
 
     @property
     def session_id(self) -> str:
-        """The session ID Chrome assigned to this attachment."""
         return self._session.session_id
 
     @property
     def target_id(self) -> str | None:
-        """The target this session is attached to.
-
-        None for a session ID the connection never saw being attached.
-        """
         return self._session.target_id
 
     @property
     def parent(self) -> CdpClient | CdpConnection:
-        """The client whose session attached this one, or the root connection.
-
-        Chrome reports auto-attached workers and frames on the session that
-        enabled auto-attach. That session also receives their detach events.
-        """
         parent = self._session.parent
         if parent is None:
             return self._connection
@@ -388,20 +321,12 @@ class CdpClient(_CdpEndpoint):
 
     @property
     def is_closed(self) -> bool:
-        """Whether the session detached, its target closed or the connection ended."""
         return self._session.is_closed
 
     async def wait_closed(self) -> None:
-        """Wait until the session ends for any of the reasons of is_closed."""
         await self._session.wait_closed()
 
     async def detach(self) -> None:
-        """Detach this session and end its streams, leaving the target open.
-
-        The command is sent on the route that attached the session, so nested
-        sessions detach the same way as root attachments. Does nothing if the
-        session has already ended, for example because its tab was closed.
-        """
         if self.is_closed:
             return
         parent = self.parent

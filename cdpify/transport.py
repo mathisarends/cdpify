@@ -12,11 +12,6 @@ from typing import Any, Protocol, runtime_checkable
 
 @dataclass(frozen=True, slots=True)
 class TransportEvent:
-    """A wire event with a read-only snapshot of its top-level parameters.
-
-    Nested values are shared. Use deepcopy(dict(event.params)) to edit them.
-    """
-
     method: str
     params: Mapping[str, Any]
     session_id: str | None = None

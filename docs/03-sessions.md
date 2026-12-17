@@ -23,7 +23,8 @@ with urlopen("http://127.0.0.1:9222/json/version", timeout=5) as response:
 
 `await connection.attach(target_id)` sends `Target.attachToTarget` with
 `flatten=True`. The returned client has a read-only `session_id` of type `str`
-and remembers the `target_id` it is attached to.
+and remembers the `target_id` it is attached to. Attaching does not bring the
+tab to the front.
 
 ```python
 from cdpify import CdpConnection

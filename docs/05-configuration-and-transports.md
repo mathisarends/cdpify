@@ -102,7 +102,9 @@ await connection.disconnect()   # idempotent and safe to call concurrently
 `async with CdpConnection(...)` does the same. A connection can be reconnected after
 it has disconnected. On disconnect, event streams deliver what they have
 buffered and then end. Subscriptions and bound clients do not carry over to a
-new connection: subscribe and attach again after reconnecting.
+new connection: subscribe and attach again after reconnecting. Cancelling one
+caller of `disconnect()` does not interrupt the shutdown that other callers
+wait for.
 
 ## Transports
 
