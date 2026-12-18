@@ -13,6 +13,7 @@ from typing import Any, Protocol, runtime_checkable
 @dataclass(frozen=True, slots=True)
 class TransportEvent:
     method: str
+    # smelt: ignore-next[typing/untyped-dict-field] -- Each event defines its keys.
     params: Mapping[str, Any]
     session_id: str | None = None
 
@@ -40,7 +41,7 @@ class Transport(Protocol):
         params: dict[str, Any] | None = None,
         session_id: str | None = None,
         timeout_seconds: float | None = None,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         """Send and await a command within the total budget in seconds.
 
         None disables the transport deadline. CdpConnection owns the deadline and

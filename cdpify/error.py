@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any, Self
 
@@ -43,7 +43,7 @@ class CDPCommandError(CDPError):
         return type(self), arguments, self.__dict__
 
     @classmethod
-    def from_response(cls, method: str, error: dict[str, Any]) -> Self:
+    def from_response(cls, method: str, error: Mapping[str, Any]) -> Self:
         return cls(
             method,
             code=error.get("code", -1),

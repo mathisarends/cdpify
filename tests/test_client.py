@@ -413,9 +413,12 @@ async def test_listen_receives_events_emitted_before_first_read() -> None:
     client = CdpConnection(transport=transport)
     await client.connect()
 
-    async with client.listen(_EventModel) as events:
+    async with (
+        client.listen(_EventModel) as events,
+        client.listen_raw() as dispatched,
+    ):
         transport.emit(TransportEvent(method="Test.event", params={"value": 3}))
-        await asyncio.sleep(0.01)
+        await dispatched.next(timeout_seconds=1.0)
 
         assert await events.next(timeout_seconds=1.0) == _EventModel(value=3)
 

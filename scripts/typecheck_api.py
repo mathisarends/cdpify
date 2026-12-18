@@ -17,7 +17,7 @@ from cdpify.domains.runtime import CallArgument, EvaluateResult
 class _Executor:
     async def execute(
         self, *, method: str, params: dict[str, Any] | None
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         return {}
 
 

@@ -25,8 +25,8 @@ class GenerationContext:
 
     def scan_param(self, param: Parameter) -> None:
         self.scan_ref(param.ref)
-        if param.type == "array" and param.items:
-            self.scan_ref(param.items.get("$ref"))
+        if param.type == "array" and param.items is not None:
+            self.scan_ref(param.items.ref)
 
     def references_local_type(self, name: str) -> bool:
         return name in self._local_type_refs

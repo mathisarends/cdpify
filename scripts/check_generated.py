@@ -19,15 +19,8 @@ def _main() -> None:
     if not committed.is_relative_to(root) or committed.name != "domains":
         raise ValueError("Generated output must stay inside the repository")
     specs = CDPSpecs(
-        **{
-            kind: ProtocolSpec.model_validate_json(
-                (root / "specs" / filename).read_text(encoding="utf-8")
-            )
-            for kind, filename in (
-                ("browser", "browser_protocol.json"),
-                ("js", "js_protocol.json"),
-            )
-        }
+        browser=_read_spec(root / "specs/browser_protocol.json"),
+        js=_read_spec(root / "specs/js_protocol.json"),
     )
     if args.write:
         generate_domains(specs.all_domains, committed)
@@ -47,6 +40,10 @@ def _main() -> None:
         if changed:
             raise SystemExit("Generated code drift: " + ", ".join(map(str, changed)))
     print("Generated code matches the bundled specs.")
+
+
+def _read_spec(path: Path) -> ProtocolSpec:
+    return ProtocolSpec.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def _sources(directory: Path) -> dict[Path, bytes]:

@@ -23,6 +23,7 @@ from .endpoint import (
     parse_endpoint,
     redact_url,
 )
+from .messages import CommandMessage, EventMessage, ReplyMessage
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class WebSocketTransport:
         self._connection_lock = asyncio.Lock()
         self._ws: ClientConnection | None = None
         self._message_ids = itertools.count()
-        self._pending_requests: dict[int, asyncio.Future[dict[str, Any]]] = {}
+        self._pending_requests: dict[int, asyncio.Future[ReplyMessage]] = {}
         self._message_loop_task: asyncio.Task[None] | None = None
         self._shutdown_task: asyncio.Task[None] | None = None
         self._event_queue = EventQueue[TransportEvent](
@@ -127,7 +128,7 @@ class WebSocketTransport:
         params: dict[str, Any] | None = None,
         session_id: str | None = None,
         timeout_seconds: float | None = None,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         if not self.is_connected or self._is_shutting_down:
             raise CDPConnectionError("Not connected")
 
@@ -138,7 +139,8 @@ class WebSocketTransport:
         exchange = self._send_and_receive(message_id, method, message, future=future)
 
         try:
-            return await with_command_timeout(method, timeout_seconds, exchange)
+            reply = await with_command_timeout(method, timeout_seconds, exchange)
+            return reply.get("result", {})
         finally:
             self._pending_requests.pop(message_id, None)
             _cancel_or_retrieve_exception(future)
@@ -174,10 +176,10 @@ class WebSocketTransport:
         self,
         message_id: int,
         method: str,
-        message: dict[str, Any],
+        message: CommandMessage,
         *,
-        future: asyncio.Future[dict[str, Any]],
-    ) -> dict[str, Any]:
+        future: asyncio.Future[ReplyMessage],
+    ) -> ReplyMessage:
         await self._send(message_id, method, message)
         return await self._await_response(message_id, method, future)
 
@@ -222,7 +224,7 @@ class WebSocketTransport:
         else:
             logger.warning("Unknown CDP message format: %s", message)
 
-    def _handle_response(self, message: dict[str, Any]) -> None:
+    def _handle_response(self, message: ReplyMessage) -> None:
         message_id = message["id"]
         future = self._pending_requests.get(message_id)
         if not future or future.done():
@@ -230,7 +232,7 @@ class WebSocketTransport:
 
         future.set_result(message)
 
-    async def _handle_event(self, message: dict[str, Any]) -> None:
+    async def _handle_event(self, message: EventMessage) -> None:
         event = TransportEvent(
             method=message["method"],
             params=message.get("params") or {},
@@ -315,7 +317,7 @@ class WebSocketTransport:
         self,
         message_id: int,
         method: str,
-        message: dict[str, Any],
+        message: CommandMessage,
     ) -> None:
         connection = self._ws
         if connection is None:
@@ -331,15 +333,15 @@ class WebSocketTransport:
         self,
         message_id: int,
         method: str,
-        future: asyncio.Future[dict[str, Any]],
-    ) -> dict[str, Any]:
-        response = await future
+        future: asyncio.Future[ReplyMessage],
+    ) -> ReplyMessage:
+        reply = await future
 
-        if "error" in response:
+        if "error" in reply:
             logger.debug("<- #%s: error", message_id)
-            raise CDPCommandError.from_response(method, response["error"])
+            raise CDPCommandError.from_response(method, reply["error"])
         logger.debug("<- #%s: OK", message_id)
-        return response.get("result", {})
+        return reply
 
 
 async def _read_events(
@@ -349,7 +351,7 @@ async def _read_events(
         yield event
 
 
-def _cancel_or_retrieve_exception(future: asyncio.Future[dict[str, Any]]) -> None:
+def _cancel_or_retrieve_exception(future: asyncio.Future[ReplyMessage]) -> None:
     if not future.done():
         future.cancel()
     elif not future.cancelled():
@@ -362,8 +364,8 @@ def _build_message(
     params: dict[str, Any] | None,
     *,
     session_id: str | None,
-) -> dict[str, Any]:
-    message = {
+) -> CommandMessage:
+    message: CommandMessage = {
         "id": message_id,
         "method": method,
         "params": params or {},
@@ -392,15 +394,15 @@ async def _discard_incoming(connection: ClientConnection) -> None:
 
 
 def _create_pending_request(
-    pending_requests: dict[int, asyncio.Future[dict[str, Any]]],
+    pending_requests: dict[int, asyncio.Future[ReplyMessage]],
     message_id: int,
-) -> asyncio.Future[dict[str, Any]]:
+) -> asyncio.Future[ReplyMessage]:
     future = asyncio.get_running_loop().create_future()
     pending_requests[message_id] = future
     return future
 
 
-def _encode_message(message: dict[str, Any]) -> str | bytes:
+def _encode_message(message: CommandMessage) -> str | bytes:
     if orjson is not None:
         try:
             payload = orjson.dumps(

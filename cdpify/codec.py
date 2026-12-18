@@ -1,14 +1,14 @@
 import logging
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from dataclasses import MISSING, dataclass, fields, is_dataclass
+from dataclasses import MISSING, Field, dataclass, is_dataclass
 from enum import StrEnum
 from functools import cache
 from types import MappingProxyType, UnionType
 from typing import Any, TypeAliasType, Union, get_args, get_origin
 
 from .error import CDPDecodeError
-from .shared.type_hints import is_any, is_dataclass_type, resolve_field_types
+from .shared.type_hints import is_any, is_dataclass_type, resolve_fields
 from .unset import UNSET
 
 logger = logging.getLogger(__name__)
@@ -38,6 +38,7 @@ class _ModelPlan:
     required_names: frozenset[str]
 
 
+# smelt: ignore-next[typing/untyped-dict-return] -- Published wire format.
 def encode_cdp(model: Any) -> dict[str, Any]:
     plan = _compile_model(type(model))
     encoded: dict[str, Any] = {}
@@ -106,21 +107,9 @@ def _compile_model(model_type: type) -> _ModelPlan:
     if not is_dataclass(model_type):
         raise TypeError(f"Expected a dataclass type, got {model_type!r}")
 
-    resolved_types = resolve_field_types(model_type)
     field_plans = tuple(
-        _FieldPlan(
-            name=model_field.name,
-            cdp_name=model_field.metadata.get(_CDP_NAME_METADATA_KEY, model_field.name),
-            decoder=_build_decoder(resolved_types.get(model_field.name, Any)),
-            init=model_field.init,
-            required=(
-                model_field.default is MISSING
-                and model_field.default_factory is MISSING
-            ),
-            wire_enabled=model_field.metadata.get(_CDP_ENABLED_METADATA_KEY, True),
-            omit_none=not is_any(resolved_types.get(model_field.name, Any)),
-        )
-        for model_field in fields(model_type)
+        _plan_field(resolved.field, resolved.annotation)
+        for resolved in resolve_fields(model_type)
     )
     decodable_fields = {
         field_plan.cdp_name: field_plan
@@ -135,6 +124,20 @@ def _compile_model(model_type: type) -> _ModelPlan:
             for field_plan in field_plans
             if field_plan.init and field_plan.required
         ),
+    )
+
+
+def _plan_field(model_field: Field[Any], annotation: Any) -> _FieldPlan:
+    return _FieldPlan(
+        name=model_field.name,
+        cdp_name=model_field.metadata.get(_CDP_NAME_METADATA_KEY, model_field.name),
+        decoder=_build_decoder(annotation),
+        init=model_field.init,
+        required=(
+            model_field.default is MISSING and model_field.default_factory is MISSING
+        ),
+        wire_enabled=model_field.metadata.get(_CDP_ENABLED_METADATA_KEY, True),
+        omit_none=not is_any(annotation),
     )
 
 
@@ -185,9 +188,11 @@ def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
     return None
 
 
-def _list_decoder(item_decoder: _PresentValueDecoder) -> _PresentValueDecoder:
-    def decode(values: list[Any]) -> list[Any]:
-        decoded = []
+def _list_decoder[T](
+    item_decoder: Callable[[Any], T],
+) -> Callable[[list[Any]], list[T | None]]:
+    def decode(values: list[Any]) -> list[T | None]:
+        decoded: list[T | None] = []
         for item in values:
             decoded.append(None if item is None else item_decoder(item))
         return decoded
@@ -195,9 +200,11 @@ def _list_decoder(item_decoder: _PresentValueDecoder) -> _PresentValueDecoder:
     return decode
 
 
-def _dict_decoder(item_decoder: _PresentValueDecoder) -> _PresentValueDecoder:
-    def decode(values: dict[str, Any]) -> dict[str, Any]:
-        decoded = {}
+def _dict_decoder[T](
+    item_decoder: Callable[[Any], T],
+) -> Callable[[dict[str, Any]], dict[str, T | None]]:
+    def decode(values: dict[str, Any]) -> dict[str, T | None]:
+        decoded: dict[str, T | None] = {}
         for key, item in values.items():
             decoded[key] = None if item is None else item_decoder(item)
         return decoded

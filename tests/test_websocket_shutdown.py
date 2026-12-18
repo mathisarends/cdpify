@@ -1,7 +1,6 @@
 import asyncio
 import json
 import re
-import time
 
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
@@ -46,7 +45,17 @@ async def test_close_timeout_bounds_peer_that_ignores_close_frame(
     keeps_sending: bool,
 ) -> None:
     event = b'{"method":"A.b"}'
-    released = asyncio.Event()
+    close_frame_received = asyncio.Event()
+
+    async def send_events(writer: asyncio.StreamWriter) -> None:
+        while keeps_sending:
+            writer.write(bytes([0x81, len(event)]) + event)
+            await writer.drain()
+
+    async def read_until_client_drops(reader: asyncio.StreamReader) -> None:
+        if await reader.readexactly(1) == b"\x88":
+            close_frame_received.set()
+        await reader.read()
 
     async def ignore_close(
         reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -59,10 +68,7 @@ async def test_close_timeout_bounds_peer_that_ignores_close_frame(
             b"Sec-WebSocket-Accept: " + accept_key(key.decode()).encode() + b"\r\n\r\n"
         )
         try:
-            while keeps_sending:
-                writer.write(bytes([0x81, len(event)]) + event)
-                await writer.drain()
-            await released.wait()
+            await asyncio.gather(send_events(writer), read_until_client_drops(reader))
         except ConnectionError:
             pass
         finally:
@@ -73,15 +79,14 @@ async def test_close_timeout_bounds_peer_that_ignores_close_frame(
         transport = WebSocketTransport(
             f"ws://127.0.0.1:{port}", close_timeout_seconds=0.2
         )
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(5):
             await transport.connect()
-            started = time.perf_counter()
-            await transport.disconnect()
-            elapsed = time.perf_counter() - started
-        released.set()
+            disconnecting = asyncio.create_task(transport.disconnect())
+            await close_frame_received.wait()
+            assert not disconnecting.done()
+            await disconnecting
 
     assert not transport.is_connected
-    assert 0.1 < elapsed < 5
 
 
 @pytest.mark.asyncio

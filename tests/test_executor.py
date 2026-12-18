@@ -10,13 +10,18 @@ class SlowTransport:
     def __init__(self) -> None:
         self.cancelled = False
         self.timeout_seconds = None
+        self.started = asyncio.Event()
+        self.released = asyncio.Event()
 
     async def execute(self, method, params=None, session_id=None, timeout_seconds=None):
         self.timeout_seconds = timeout_seconds
+        self.started.set()
         try:
-            await asyncio.Event().wait()
-        finally:
+            await self.released.wait()
+        except asyncio.CancelledError:
             self.cancelled = True
+            raise
+        return {}
 
 
 @pytest.mark.asyncio
@@ -48,17 +53,28 @@ async def test_outer_timeout_preserves_builtin_exception_and_cleans_request() ->
 
 
 @pytest.mark.asyncio
-async def test_none_explicitly_disables_default_and_cancellation_is_preserved() -> None:
+async def test_none_disables_an_already_expired_default_timeout() -> None:
     transport = SlowTransport()
-    executor = BoundCommandExecutor(transport, default_timeout_seconds=0.001)
+    executor = BoundCommandExecutor(transport, default_timeout_seconds=0)
     task = asyncio.create_task(executor.execute("Runtime.enable", timeout_seconds=None))
-    await asyncio.sleep(0.01)
-    assert not task.done()
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await asyncio.wait_for(task, timeout=1.0)
-    assert transport.cancelled
+    async with asyncio.timeout(1.0):
+        await transport.started.wait()
+        transport.released.set()
+        assert await task == {}
     assert transport.timeout_seconds is None
+
+
+@pytest.mark.asyncio
+async def test_cancelling_a_command_cancels_the_transport_request() -> None:
+    transport = SlowTransport()
+    executor = BoundCommandExecutor(transport)
+    task = asyncio.create_task(executor.execute("Runtime.enable", timeout_seconds=None))
+    async with asyncio.timeout(1.0):
+        await transport.started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert transport.cancelled
 
 
 @pytest.mark.asyncio

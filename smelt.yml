@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.26.0/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.27.0/smelt.schema.json
 version: 4
 project:
   root_packages: [cdpify, examples, scripts]
@@ -157,6 +157,7 @@ rules:
   complexity/excess-module-imports: {severity: error, max: 10}
   complexity/excess-positional-parameters: {severity: error, max: 3}
   complexity/excess-private-definitions: {severity: error, max: 12}
+  complexity/forbidden-generator-unpacking: error
   complexity/forbidden-nested-conditional: error
   complexity/inline-call-argument: error
   complexity/inline-constructor-receiver: error
@@ -179,6 +180,8 @@ rules:
   typing/prefer-inline-type-parameters: error
   typing/prefer-unquoted-annotations: error
   typing/redundant-future-annotations: error
+  typing/untyped-dict-field: error
+  typing/untyped-dict-return: error
 
   modeling/anonymous-dict-return: error
   modeling/anonymous-tuple-record: error
@@ -196,6 +199,7 @@ rules:
 
   tests/duplicate-test-double: error
   tests/echoed-expectation: error
+  tests/elapsed-time-assertion: error
   tests/excess-patches: {severity: error, max: 2}
   tests/fixture-shadowing: error
   tests/independent-case-loop: error
@@ -207,6 +211,7 @@ rules:
   tests/nondeterministic-data: error
   tests/parameter-dependent-branch: error
   tests/private-access: error
+  tests/real-time-wait: error
   tests/string-patch-target: error
   tests/stubbed-subject: error
   tests/unbounded-wait: error
@@ -218,8 +223,20 @@ rules:
   meta/missing-suppression-reason: error
   meta/missing-rule-policy: error
 
+overrides:
+  generator:
+    # The runtime package does not depend on Pydantic.
+    match: cdpify.generator
+    rules:
+      pydantic/forbidden-settings-default: error
+      pydantic/prefer-model: error
+      pydantic/prefer-secret-type: error
+
 ignore:
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.
+  - rule: typing/untyped-dict-field
+    modules: [cdpify.transports.messages]
+    reason: Every CDP method and event defines the keys of its own params and result.
 
