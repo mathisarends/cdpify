@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.26.0/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.27.0/smelt.schema.json
 version: 4
 project:
   root_packages: [cdpify, examples, scripts]
@@ -157,6 +157,7 @@ rules:
   complexity/excess-module-imports: {severity: error, max: 10}
   complexity/excess-positional-parameters: {severity: error, max: 3}
   complexity/excess-private-definitions: {severity: error, max: 12}
+  complexity/forbidden-generator-unpacking: error
   complexity/forbidden-nested-conditional: error
   complexity/inline-call-argument: error
   complexity/inline-constructor-receiver: error
@@ -217,6 +218,15 @@ rules:
   meta/unused-suppression: error
   meta/missing-suppression-reason: error
   meta/missing-rule-policy: error
+
+overrides:
+  generator:
+    # The runtime package does not depend on Pydantic.
+    match: cdpify.generator
+    rules:
+      pydantic/forbidden-settings-default: error
+      pydantic/prefer-model: error
+      pydantic/prefer-secret-type: error
 
 ignore:
   - rule: layout/file-name-convention
