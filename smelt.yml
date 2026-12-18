@@ -199,6 +199,7 @@ rules:
 
   tests/duplicate-test-double: error
   tests/echoed-expectation: error
+  tests/elapsed-time-assertion: error
   tests/excess-patches: {severity: error, max: 2}
   tests/fixture-shadowing: error
   tests/independent-case-loop: error
@@ -210,6 +211,7 @@ rules:
   tests/nondeterministic-data: error
   tests/parameter-dependent-branch: error
   tests/private-access: error
+  tests/real-time-wait: error
   tests/string-patch-target: error
   tests/stubbed-subject: error
   tests/unbounded-wait: error
