@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import Any, cast
 from urllib.request import urlopen
 
 from .schemas import CDPSpecs, ProtocolSpec
@@ -9,12 +8,9 @@ from .schemas import CDPSpecs, ProtocolSpec
 def download_specs(destination: Path) -> CDPSpecs:
     destination.mkdir(parents=True, exist_ok=True)
 
-    browser = _fetch("browser_protocol.json", destination)
-    js = _fetch("js_protocol.json", destination)
-
     return CDPSpecs(
-        browser=ProtocolSpec.model_validate(browser),
-        js=ProtocolSpec.model_validate(js),
+        browser=_fetch("browser_protocol.json", destination),
+        js=_fetch("js_protocol.json", destination),
     )
 
 
@@ -24,11 +20,11 @@ _BASE_URL = (
 )
 
 
-def _fetch(filename: str, destination: Path) -> dict[str, Any]:
+def _fetch(filename: str, destination: Path) -> ProtocolSpec:
     with urlopen(f"{_BASE_URL}/{filename}", timeout=30) as response:
-        data = cast(dict[str, Any], json.load(response))
+        data = json.load(response)
 
     (destination / filename).write_text(
         f"{json.dumps(data, indent=2)}\n", encoding="utf-8"
     )
-    return data
+    return ProtocolSpec.model_validate(data)

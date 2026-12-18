@@ -180,6 +180,8 @@ rules:
   typing/prefer-inline-type-parameters: error
   typing/prefer-unquoted-annotations: error
   typing/redundant-future-annotations: error
+  typing/untyped-dict-field: error
+  typing/untyped-dict-return: error
 
   modeling/anonymous-dict-return: error
   modeling/anonymous-tuple-record: error
@@ -232,4 +234,7 @@ ignore:
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.
+  - rule: typing/untyped-dict-field
+    modules: [cdpify.transports.messages]
+    reason: Every CDP method and event defines the keys of its own params and result.
 

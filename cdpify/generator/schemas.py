@@ -1,11 +1,16 @@
-from typing import Any
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProtocolVersion(BaseModel):
     major: str
     minor: str
+
+
+class ArrayItems(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    type: str | None = None
+    ref: str | None = Field(default=None, alias="$ref")
 
 
 class Parameter(BaseModel):
@@ -17,7 +22,7 @@ class Parameter(BaseModel):
     optional: bool = False
     description: str | None = None
     enum: list[str] | None = None
-    items: dict[str, Any] | None = None
+    items: ArrayItems | None = None
     experimental: bool = False
     deprecated: bool = False
 
@@ -45,7 +50,7 @@ class TypeDefinition(BaseModel):
     description: str | None = None
     enum: list[str] | None = None
     properties: list[Parameter] = Field(default_factory=list)
-    items: dict[str, Any] | None = None
+    items: ArrayItems | None = None
     experimental: bool = False
     deprecated: bool = False
 

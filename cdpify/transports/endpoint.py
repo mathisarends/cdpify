@@ -1,12 +1,18 @@
 import asyncio
 import ipaddress
-from typing import Any
+from typing import TypedDict
 from urllib.parse import urlsplit
 
 from websockets.exceptions import InvalidStatus, InvalidURI, SecurityError
 from websockets.uri import WebSocketURI, parse_uri
 
 from cdpify.error import CDPConnectionError
+
+
+class ConnectionOptions(TypedDict, total=False):
+    proxy: None
+    # smelt: ignore-next[modeling/implicit-duration-unit] -- Named by asyncio.
+    happy_eyeballs_delay: float
 
 
 def parse_endpoint(url: str) -> WebSocketURI:
@@ -40,7 +46,7 @@ _RFC_8305_CONNECTION_ATTEMPT_DELAY_SECONDS = 0.25
 
 def connection_options(
     endpoint: WebSocketURI, loop: asyncio.AbstractEventLoop
-) -> dict[str, Any]:
+) -> ConnectionOptions:
     return _loopback_options(loop) if _is_loopback(endpoint.host) else {}
 
 
@@ -59,8 +65,8 @@ def _is_loopback(host: str) -> bool:
         return False
 
 
-def _loopback_options(loop: asyncio.AbstractEventLoop) -> dict[str, Any]:
-    options: dict[str, Any] = {"proxy": None}
+def _loopback_options(loop: asyncio.AbstractEventLoop) -> ConnectionOptions:
+    options: ConnectionOptions = {"proxy": None}
     loop_accepts_address_delay = isinstance(loop, asyncio.BaseEventLoop)
     if loop_accepts_address_delay:
         options["happy_eyeballs_delay"] = _RFC_8305_CONNECTION_ATTEMPT_DELAY_SECONDS

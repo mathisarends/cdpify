@@ -1,4 +1,4 @@
-from cdpify.generator.schemas import Parameter
+from cdpify.generator.schemas import ArrayItems, Parameter
 from cdpify.shared.naming import to_snake_case
 
 
@@ -36,24 +36,23 @@ def _create_enum_literal(enum_values: list[str]) -> str:
     return f"Literal[{quoted_values}]"
 
 
-def _create_array_type(items: dict | None) -> str:
-    if not items:
+def _create_array_type(items: ArrayItems | None) -> str:
+    if items is None:
         return "list[Any]"
 
     item_type = _get_array_item_type(items)
     return f"list[{item_type}]"
 
 
-def _get_array_item_type(item_spec: dict) -> str:
-    if "$ref" in item_spec:
-        ref = item_spec["$ref"]
-        if "." in ref:
-            parts = ref.split(".")
-            return f"{to_snake_case(parts[0])}.{parts[1]}"
-        return ref
+def _get_array_item_type(items: ArrayItems) -> str:
+    if items.ref is not None:
+        if "." in items.ref:
+            domain, type_name = items.ref.split(".", 1)
+            return f"{to_snake_case(domain)}.{type_name}"
+        return items.ref
 
-    if "type" in item_spec:
-        return _BASIC_TYPE_MAPPING.get(item_spec["type"], "Any")
+    if items.type is not None:
+        return _BASIC_TYPE_MAPPING.get(items.type, "Any")
 
     return "Any"
 

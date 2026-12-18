@@ -16,7 +16,7 @@ class CommandExecutor(Protocol):
         *,
         method: str,
         params: dict[str, Any] | None,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         """Send a command on the selected route and return its wire result."""
         ...
 
@@ -43,7 +43,7 @@ class BoundCommandExecutor:
         method: str,
         params: dict[str, Any] | None = None,
         timeout_seconds: float | None | UnsetType = UNSET,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         session = self._session
         if session is not None:
             session.ensure_open()
