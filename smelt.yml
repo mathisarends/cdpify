@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.27.0/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.28.0/smelt.schema.json
 version: 4
 project:
   root_packages: [cdpify, examples, scripts]
@@ -112,6 +112,7 @@ style:
   dataclass_options: [frozen, slots]
   reexports: all
   str_enum_values: explicit
+  module_logger_name: logger
 
 rules:
   architecture/uncovered-source: error
@@ -144,6 +145,7 @@ rules:
   layout/misplaced-static-helper: error
   layout/missing-interface-docstring: error
   layout/module-docstring-convention: error
+  layout/module-logger-name-convention: error
   layout/module-name-convention: error
   layout/redundant-comment: error
   layout/redundant-module-name: error
@@ -151,6 +153,8 @@ rules:
   complexity/duplicate-function: error
   complexity/duplicate-parameter-group: error
   complexity/excess-attribute-depth: error
+  complexity/excess-boolean-nesting: error
+  complexity/excess-boolean-terms: error
   complexity/excess-comprehension-steps: {severity: error, max: 1}
   complexity/excess-constructor-decisions: error
   complexity/excess-constructor-parameters: error
@@ -178,6 +182,8 @@ rules:
   typing/implicit-keyword-contract: error
   typing/literal-duplicates-enum: error
   typing/prefer-inline-type-parameters: error
+  typing/prefer-named-mapping-key: error
+  typing/prefer-narrow-string-parameter: error
   typing/prefer-unquoted-annotations: error
   typing/redundant-future-annotations: error
   typing/untyped-dict-field: error
@@ -187,13 +193,17 @@ rules:
   modeling/anonymous-tuple-record: error
   modeling/dataclass-field-mutation: error
   modeling/duplicate-class-name: error
+  modeling/excess-literal-key-lookups: error
   modeling/forbidden-class-affix: error
   modeling/implicit-duration-unit: error
   modeling/missing-dataclass-option: error
   modeling/mutable-field-in-frozen-dataclass: error
+  modeling/parallel-mapping-fields: error
   modeling/parallel-record-fields: error
   modeling/prefer-error-name: error
+  modeling/prefer-str-enum-alias: error
   modeling/prefer-str-enum-discriminator: error
+  modeling/prefer-str-enum-dispatch: error
   modeling/redundant-str-enum-value: error
   modeling/str-enum-value-convention: error
 
