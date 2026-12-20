@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from cdpify.error import CDPSessionClosedError
+from cdpify import CdpSessionClosedError
 from cdpify.events import SessionState
 
 
@@ -32,7 +32,7 @@ class TestLifetime:
         state.close()
 
         assert state.is_closed is True
-        with pytest.raises(CDPSessionClosedError, match="'S1' is closed"):
+        with pytest.raises(CdpSessionClosedError, match="'S1' is closed"):
             state.ensure_open()
 
     @pytest.mark.asyncio
@@ -66,10 +66,10 @@ class TestCommandsInFlight:
 
         state.close()
 
-        with pytest.raises(CDPSessionClosedError) as error:
+        with pytest.raises(CdpSessionClosedError) as error:
             await asyncio.wait_for(first, timeout=1.0)
         assert error.value.session_id == "S1"
-        with pytest.raises(CDPSessionClosedError, match="'S1' is closed"):
+        with pytest.raises(CdpSessionClosedError, match="'S1' is closed"):
             await asyncio.wait_for(second, timeout=1.0)
 
     @pytest.mark.asyncio
@@ -119,7 +119,7 @@ class TestCommandsInFlight:
             async with asyncio.timeout(0.01):
                 await state.run_until_closed(_never_answered())
 
-        assert not isinstance(error.value, CDPSessionClosedError)
+        assert not isinstance(error.value, CdpSessionClosedError)
         assert state.is_closed is False
 
     @pytest.mark.asyncio
@@ -129,7 +129,7 @@ class TestCommandsInFlight:
         async def recover() -> str:
             try:
                 await state.run_until_closed(_never_answered())
-            except CDPSessionClosedError:
+            except CdpSessionClosedError:
                 await asyncio.sleep(0)
                 return "recovered"
             return "unreachable"

@@ -3,18 +3,18 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Self
 
-from cdpify.error import CDPEventOverflowError, CDPStreamClosedError
+from cdpify.error import CdpEventOverflowError, CdpStreamClosedError
 from cdpify.event_queue import EventQueue
 from cdpify.unset import UNSET, UnsetType
 
-from .dispatcher import RawCDPEvent
+from .dispatcher import RawCdpEvent
 
 
 class EventSubscription[T]:
     def __init__(
         self,
-        buffer: EventQueue[RawCDPEvent],
-        convert: Callable[[RawCDPEvent], T],
+        buffer: EventQueue[RawCdpEvent],
+        convert: Callable[[RawCdpEvent], T],
         *,
         timeout_seconds: float | None,
         unsubscribe: Callable[[], None],
@@ -58,7 +58,7 @@ class EventSubscription[T]:
             self._timeout_seconds if timeout_seconds is UNSET else timeout_seconds
         )
         if event is None:
-            raise CDPStreamClosedError("Event stream is closed")
+            raise CdpStreamClosedError("Event stream is closed")
         return self._convert(event)
 
     async def aclose(self) -> None:
@@ -68,12 +68,12 @@ class EventSubscription[T]:
         self._unsubscribe()
         self._buffer.finish(discard=True)
 
-    async def _receive(self, timeout_seconds: float | None) -> RawCDPEvent | None:
+    async def _receive(self, timeout_seconds: float | None) -> RawCdpEvent | None:
         if self._ended:
             return None
         try:
             event = await self._buffer.get(timeout_seconds)
-        except CDPEventOverflowError:
+        except CdpEventOverflowError:
             await self.aclose()
             raise
         if event is None:

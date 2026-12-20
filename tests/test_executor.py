@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from cdpify import CdpConnection, CDPTimeoutError
+from cdpify import CdpConnection, CdpTimeoutError
 from cdpify.executor import BoundCommandExecutor
 
 
@@ -29,7 +29,7 @@ class SlowTransport:
 async def test_client_deadline_enforces_custom_transports(scope) -> None:
     transport = SlowTransport()
     client = CdpConnection(transport=transport, default_timeout_seconds=0.01)
-    with pytest.raises(CDPTimeoutError):
+    with pytest.raises(CdpTimeoutError):
         if scope == "root":
             await client.runtime.enable()
         elif scope == "session":
@@ -48,7 +48,7 @@ async def test_outer_timeout_preserves_builtin_exception_and_cleans_request() ->
     with pytest.raises(TimeoutError) as error:
         async with asyncio.timeout(0.01):
             await executor.execute("Runtime.enable")
-    assert not isinstance(error.value, CDPTimeoutError)
+    assert not isinstance(error.value, CdpTimeoutError)
     assert transport.cancelled
 
 
@@ -86,4 +86,4 @@ async def test_transport_timeout_error_is_not_relabelled_as_own_deadline() -> No
     executor = BoundCommandExecutor(FailingTransport())
     with pytest.raises(TimeoutError, match="transport-specific failure") as error:
         await executor.execute("Runtime.enable")
-    assert not isinstance(error.value, CDPTimeoutError)
+    assert not isinstance(error.value, CdpTimeoutError)

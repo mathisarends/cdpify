@@ -15,14 +15,14 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 from websockets.http11 import Request, Response
 
-from cdpify import UNSET
-from cdpify.domains.input import TouchPoint
-from cdpify.error import (
-    CDPCommandError,
-    CDPConnectionError,
-    CDPTimeoutError,
+from cdpify import (
+    UNSET,
+    CdpCommandError,
+    CdpConnectionError,
+    CdpTimeoutError,
+    TransportEvent,
 )
-from cdpify.transport import TransportEvent
+from cdpify.domains.input import TouchPoint
 from cdpify.transports import websocket as websocket_module
 from cdpify.transports.websocket import WebSocketTransport
 
@@ -92,7 +92,7 @@ async def test_execute_timeout_includes_sending_and_can_recover(
     async with WebSocketTransport("ws://example") as transport:
         with monkeypatch.context() as patch:
             patch.setattr(socket, "send", blocked_send)
-            with pytest.raises(CDPTimeoutError):
+            with pytest.raises(CdpTimeoutError):
                 await transport.execute("Runtime.enable", timeout_seconds=0.02)
         assert cancelled.is_set()
 
@@ -111,7 +111,7 @@ async def test_execute_timeout_includes_sending_and_can_recover(
 async def test_execute_requires_connection() -> None:
     transport = WebSocketTransport("ws://example")
 
-    with pytest.raises(CDPConnectionError):
+    with pytest.raises(CdpConnectionError):
         await transport.execute("Runtime.enable")
 
 
@@ -131,7 +131,7 @@ async def test_execute_raises_command_error_and_connection_stays_usable(
             }
         )
 
-        with pytest.raises(CDPCommandError) as error:
+        with pytest.raises(CdpCommandError) as error:
             await asyncio.wait_for(command, timeout=1.0)
         assert error.value.method == "Page.enable"
         assert error.value.code == 9
@@ -155,7 +155,7 @@ async def test_disconnect_fails_waiting_commands_and_closes_socket(
 
         assert socket.closed
         assert not transport.is_connected
-        with pytest.raises(CDPConnectionError, match="Disconnected"):
+        with pytest.raises(CdpConnectionError, match="Disconnected"):
             await asyncio.wait_for(command, timeout=1.0)
 
 
@@ -218,7 +218,7 @@ async def test_proxy_from_environment_is_used_for_remote_hosts_only(
         port = browser.sockets[0].getsockname()[1]
         async with WebSocketTransport(f"ws://127.0.0.1:{port}") as transport:
             assert transport.is_connected
-        with pytest.raises(CDPConnectionError, match="502"):
+        with pytest.raises(CdpConnectionError, match="502"):
             await WebSocketTransport("ws://browser.example").connect()
 
     assert proxy_requests == [b"CONNECT browser.example:80 HTTP/1.1\r\n"]
@@ -341,7 +341,7 @@ async def test_invalid_url_is_rejected_without_exposing_it(
     caplog: pytest.LogCaptureFixture, url: str, detail: str
 ) -> None:
     with caplog.at_level("DEBUG", logger="cdpify"):
-        with pytest.raises(CDPConnectionError, match="ws:// or wss:// URL") as error:
+        with pytest.raises(CdpConnectionError, match="ws:// or wss:// URL") as error:
             await WebSocketTransport(url).connect()
 
     assert detail in str(error.value)
@@ -364,7 +364,7 @@ async def test_rejected_redirect_does_not_expose_its_target(target: str) -> None
         ServerConnection.wait_closed, "127.0.0.1", 0, process_request=redirect
     ) as server:
         url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}/?apiKey=s3cret"
-        with pytest.raises(CDPConnectionError, match="redirect") as error:
+        with pytest.raises(CdpConnectionError, match="redirect") as error:
             await WebSocketTransport(url).connect()
 
     assert "s3cret" not in "".join(traceback.format_exception(error.value))
@@ -586,7 +586,7 @@ async def test_failed_connect_releases_early_reader_and_retry_uses_fresh_stream(
     transport = WebSocketTransport("ws://example")
     reader = asyncio.create_task(anext(transport.events(), None))
     await asyncio.sleep(0)
-    with pytest.raises(CDPConnectionError, match="connection refused"):
+    with pytest.raises(CdpConnectionError, match="connection refused"):
         await transport.connect()
     assert await asyncio.wait_for(reader, timeout=1) is None
     async with transport:
@@ -789,7 +789,7 @@ async def test_disconnect_during_send_handles_error_without_future_leak(
     try:
         await asyncio.wait_for(socket.sending.wait(), timeout=1.0)
         await transport.disconnect()
-        with pytest.raises(CDPConnectionError):
+        with pytest.raises(CdpConnectionError):
             await asyncio.wait_for(command, timeout=1.0)
         del command
         gc.collect()

@@ -11,7 +11,7 @@ from uuid import UUID
 import websockets
 from websockets.asyncio.client import ClientConnection, connect
 
-from cdpify.error import CDPCommandError, CDPConnectionError
+from cdpify.error import CdpCommandError, CdpConnectionError
 from cdpify.event_queue import EventQueue, OverflowPolicy
 from cdpify.executor import with_command_timeout
 from cdpify.transport import EventHandler, TransportEvent
@@ -78,7 +78,7 @@ class WebSocketTransport:
 
     def set_event_handler(self, handler: EventHandler | None) -> None:
         if self.is_connected:
-            raise CDPConnectionError("Set the event handler before connecting")
+            raise CdpConnectionError("Set the event handler before connecting")
         if handler is not None:
             self._event_queue.finish()
         self._event_handler = handler
@@ -95,7 +95,7 @@ class WebSocketTransport:
             if self._shutdown_task is not None:
                 await asyncio.shield(self._shutdown_task)
             if self.is_connected:
-                raise CDPConnectionError("Already connected")
+                raise CdpConnectionError("Already connected")
 
             try:
                 self._ws = await self._open_websocket()
@@ -130,7 +130,7 @@ class WebSocketTransport:
         timeout_seconds: float | None = None,
     ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         if not self.is_connected or self._is_shutting_down:
-            raise CDPConnectionError("Not connected")
+            raise CdpConnectionError("Not connected")
 
         message_id = next(self._message_ids)
 
@@ -167,10 +167,10 @@ class WebSocketTransport:
             )
         except Exception as error:
             if failed_to_follow_redirect(error):
-                raise CDPConnectionError(
+                raise CdpConnectionError(
                     "Connection failed: cannot follow the server's redirect"
                 ) from None
-            raise CDPConnectionError(f"Connection failed: {error}") from error
+            raise CdpConnectionError(f"Connection failed: {error}") from error
 
     async def _send_and_receive(
         self,
@@ -321,13 +321,13 @@ class WebSocketTransport:
     ) -> None:
         connection = self._ws
         if connection is None:
-            raise CDPConnectionError("Not connected")
+            raise CdpConnectionError("Not connected")
         logger.debug("-> #%s: %s", message_id, method)
         payload = _encode_message(message)
         try:
             await connection.send(payload, text=True)
         except websockets.exceptions.ConnectionClosed as error:
-            raise CDPConnectionError("Connection closed while sending") from error
+            raise CdpConnectionError("Connection closed while sending") from error
 
     async def _await_response(
         self,
@@ -339,7 +339,7 @@ class WebSocketTransport:
 
         if "error" in reply:
             logger.debug("<- #%s: error", message_id)
-            raise CDPCommandError.from_response(method, reply["error"])
+            raise CdpCommandError.from_response(method, reply["error"])
         logger.debug("<- #%s: OK", message_id)
         return reply
 
@@ -377,10 +377,10 @@ def _build_message(
 
 def _connection_lost_error(
     closed: websockets.exceptions.ConnectionClosed | None,
-) -> CDPConnectionError:
+) -> CdpConnectionError:
     if closed is None:
-        return CDPConnectionError("Disconnected")
-    error = CDPConnectionError(f"Connection closed: {closed}")
+        return CdpConnectionError("Disconnected")
+    error = CdpConnectionError(f"Connection closed: {closed}")
     error.__cause__ = closed
     return error
 

@@ -6,8 +6,8 @@ import pytest
 
 from cdpify import (
     CdpConnection,
-    CDPEventOverflowError,
-    CDPStreamClosedError,
+    CdpEventOverflowError,
+    CdpStreamClosedError,
     TransportEvent,
 )
 from cdpify.events import EventRouter
@@ -36,11 +36,11 @@ async def test_overflow_fails_only_affected_stream_and_unregisters_immediately()
     ]
     await unlimited.aclose()
     assert await router.dispatch(TransportEvent("Test.event", {"value": 3})) is False
-    with pytest.raises(CDPEventOverflowError) as error:
+    with pytest.raises(CdpEventOverflowError) as error:
         await bounded.next()
     assert error.value.max_queue_size == 1
     assert error.value.dropped_events == 2
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await bounded.next()
 
 
@@ -75,7 +75,7 @@ async def test_overflow_does_not_block_websocket_command_response() -> None:
         async with CdpConnection(url, max_queue_size=1) as client:
             events = client.listen_raw()
             assert await client.execute("Test.command", timeout_seconds=1) == {}
-            with pytest.raises(CDPEventOverflowError):
+            with pytest.raises(CdpEventOverflowError):
                 await events.next()
 
 

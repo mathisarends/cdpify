@@ -2,7 +2,7 @@ import asyncio
 from collections import deque
 from typing import Literal
 
-from .error import CDPEventOverflowError
+from .error import CdpEventOverflowError
 
 type OverflowPolicy = Literal["error", "drop_oldest"]
 
@@ -36,7 +36,7 @@ class EventQueue[T]:
         self._closed = False
         self._max_size = max_queue_size
         self._overflow: OverflowPolicy = overflow
-        self._error: CDPEventOverflowError | None = None
+        self._error: CdpEventOverflowError | None = None
         self.dropped_events = 0
 
     def push(self, item: T) -> None:
@@ -45,7 +45,7 @@ class EventQueue[T]:
         if self._max_size and len(self._items) >= self._max_size:
             if self._overflow == "error":
                 self.dropped_events += len(self._items) + 1
-                self._error = CDPEventOverflowError(self._max_size, self.dropped_events)
+                self._error = CdpEventOverflowError(self._max_size, self.dropped_events)
                 self.finish(discard=True)
                 return
             self._items.popleft()

@@ -7,7 +7,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 from websockets.utils import accept_key
 
-from cdpify import CdpConnection, CDPConnectionError
+from cdpify import CdpConnection, CdpConnectionError
 from cdpify.transports.websocket import WebSocketTransport
 
 
@@ -126,11 +126,11 @@ async def test_waiting_commands_report_why_the_connection_closed(
             command = asyncio.create_task(client.execute("Test.command"))
             await received.get()
             await client.disconnect()
-            with pytest.raises(CDPConnectionError) as local_error:
+            with pytest.raises(CdpConnectionError) as local_error:
                 await command
 
     for error in errors:
-        assert type(error) is CDPConnectionError
+        assert type(error) is CdpConnectionError
         assert re.search(f"Connection closed: {reason}", str(error))
         assert isinstance(error.__cause__, ConnectionClosed)
     assert len({id(error) for error in errors}) == len(commands)

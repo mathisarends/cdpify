@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from websockets.exceptions import InvalidStatus, InvalidURI, SecurityError
 from websockets.uri import WebSocketURI, parse_uri
 
-from cdpify.error import CDPConnectionError
+from cdpify.error import CdpConnectionError
 
 
 class ConnectionOptions(TypedDict, total=False):
@@ -22,7 +22,7 @@ def parse_endpoint(url: str) -> WebSocketURI:
         problem = error.msg
     except ValueError:
         problem = "malformed host or port"
-    raise CDPConnectionError(
+    raise CdpConnectionError(
         f"Expected a ws:// or wss:// URL, got {redact_url(url)} ({problem})"
     )
 

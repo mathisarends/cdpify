@@ -1,11 +1,11 @@
 from collections.abc import Callable
 from typing import Any
 
-from cdpify.error import CDPSessionClosedError
+from cdpify.error import CdpSessionClosedError
 from cdpify.event_queue import EventQueue, OverflowPolicy, validate_queue_options
 from cdpify.transport import TransportEvent
 
-from .dispatcher import EventDispatcher, RawCDPEvent
+from .dispatcher import EventDispatcher, RawCdpEvent
 from .session import SessionState
 from .subscription import EventSubscription
 
@@ -25,7 +25,7 @@ class EventRouter:
         self._dispatcher = EventDispatcher()
         self._sessions: dict[str, SessionState] = {}
         self._detached_sessions: set[str] = set()
-        self._buffers: dict[str | None, set[EventQueue[RawCDPEvent]]] = {}
+        self._buffers: dict[str | None, set[EventQueue[RawCdpEvent]]] = {}
         self._closed = False
 
     @property
@@ -37,7 +37,7 @@ class EventRouter:
 
     def ensure_session_open(self, session_id: str) -> None:
         if self._closed or session_id in self._detached_sessions:
-            raise CDPSessionClosedError(session_id)
+            raise CdpSessionClosedError(session_id)
 
     def session(self, session_id: str) -> SessionState:
         if not session_id:
@@ -125,7 +125,7 @@ class EventRouter:
         types_by_name = _resolve_event_types(event_types, event_name)
         decode = _decoder(types_by_name)
 
-        def convert(event: RawCDPEvent) -> R:
+        def convert(event: RawCdpEvent) -> R:
             value = decode(event)
             session = event.session
             if wrap_closed is not None and session is not None and session.is_closed:
@@ -164,7 +164,7 @@ class EventRouter:
     def _subscribe[T](
         self,
         event_names: tuple[str | None, ...],
-        convert: Callable[[RawCDPEvent], T],
+        convert: Callable[[RawCdpEvent], T],
         *,
         session_id: str | None = None,
         all_sessions: bool = False,
@@ -174,7 +174,7 @@ class EventRouter:
     ) -> EventSubscription[T]:
         if session_id is not None:
             self.ensure_session_open(session_id)
-        buffer = EventQueue[RawCDPEvent](
+        buffer = EventQueue[RawCdpEvent](
             self._max_queue_size if max_queue_size is None else max_queue_size,
             overflow=self._overflow if overflow is None else overflow,
         )
@@ -189,7 +189,7 @@ class EventRouter:
 
         scope = None if all_sessions else session_id
 
-        async def handler(event: RawCDPEvent) -> None:
+        async def handler(event: RawCdpEvent) -> None:
             buffer.push(event)
             if buffer.failed:
                 unsubscribe()
@@ -275,7 +275,7 @@ def _resolve_event_types(
     return types_by_name
 
 
-def _decoder(types_by_name: dict[str, type]) -> Callable[[RawCDPEvent], Any]:
+def _decoder(types_by_name: dict[str, type]) -> Callable[[RawCdpEvent], Any]:
     if len(types_by_name) == 1:
         (event_type,) = types_by_name.values()
         return lambda event: event.decode(event_type)

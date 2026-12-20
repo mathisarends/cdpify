@@ -8,9 +8,7 @@ from cdpify import (
     ReceivedEvent,
     TransportEvent,
 )
-from cdpify.domains import Page
-from cdpify.domains.network import LoadingFinishedEvent, RequestWillBeSentEvent
-from cdpify.domains.runtime import CallArgument, EvaluateResult
+from cdpify.domains import Page, network, runtime
 
 
 # smelt: ignore-next[idioms/prefer-callable-instance] -- Implements CommandExecutor.
@@ -39,16 +37,20 @@ async def _check_public_api(url: str) -> None:
         assert_type(bound.session_id, str)
         await _use_endpoint(bound)
         await attached.detach()
-        async with connection.listen_all(RequestWillBeSentEvent) as events:
+        async with connection.listen_all(network.RequestWillBeSentEvent) as events:
             received = await events.next(timeout_seconds=1)
-            assert_type(received, ReceivedEvent[RequestWillBeSentEvent])
+            assert_type(received, ReceivedEvent[network.RequestWillBeSentEvent])
             assert_type(received.value.request.url, str)
             assert_type(received.client, CdpClient | CdpConnection)
             await _use_endpoint(received.client)
         assert_type(
-            connection.listen_all(RequestWillBeSentEvent, LoadingFinishedEvent),
+            connection.listen_all(
+                network.RequestWillBeSentEvent, network.LoadingFinishedEvent
+            ),
             EventSubscription[
-                ReceivedEvent[RequestWillBeSentEvent | LoadingFinishedEvent]
+                ReceivedEvent[
+                    network.RequestWillBeSentEvent | network.LoadingFinishedEvent
+                ]
             ],
         )
         await attached.wait_closed()
@@ -59,13 +61,16 @@ async def _check_public_api(url: str) -> None:
 
 async def _use_endpoint(client: CdpClient | CdpConnection) -> None:
     result = await client.runtime.evaluate(expression="1 + 1", return_by_value=True)
-    assert_type(result, EvaluateResult)
+    assert_type(result, runtime.EvaluateResult)
     assert_type(
-        client.listen(RequestWillBeSentEvent), EventSubscription[RequestWillBeSentEvent]
+        client.listen(network.RequestWillBeSentEvent),
+        EventSubscription[network.RequestWillBeSentEvent],
     )
     assert_type(
-        client.listen(RequestWillBeSentEvent, LoadingFinishedEvent),
-        EventSubscription[RequestWillBeSentEvent | LoadingFinishedEvent],
+        client.listen(network.RequestWillBeSentEvent, network.LoadingFinishedEvent),
+        EventSubscription[
+            network.RequestWillBeSentEvent | network.LoadingFinishedEvent
+        ],
     )
     raw = await client.execute("Page.enable")
     assert_type(raw, dict[str, Any])
@@ -75,5 +80,6 @@ async def _use_endpoint(client: CdpClient | CdpConnection) -> None:
         assert_type(event.params, Mapping[str, Any])
     assert_type(Page(client), Page)
     await client.runtime.call_function_on(
-        function_declaration="function(x) {}", arguments=[CallArgument(value=None)]
+        function_declaration="function(x) {}",
+        arguments=[runtime.CallArgument(value=None)],
     )

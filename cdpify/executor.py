@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable
 from typing import Any, Protocol
 
-from .error import CDPTimeoutError
+from .error import CdpTimeoutError
 from .events import SessionState
 from .transport import Transport
 from .unset import UNSET, UnsetType
@@ -80,4 +80,4 @@ async def with_command_timeout[T](
         timed_out_elsewhere = not deadline.expired()
         if timed_out_elsewhere:
             raise
-        raise CDPTimeoutError(f"{method} timed out after {timeout_seconds}s") from None
+        raise CdpTimeoutError(f"{method} timed out after {timeout_seconds}s") from None

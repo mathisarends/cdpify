@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import Awaitable
 from typing import Any
 
-from cdpify.error import CDPSessionClosedError
+from cdpify.error import CdpSessionClosedError
 
 
 class SessionState:
@@ -33,7 +33,7 @@ class SessionState:
 
     def ensure_open(self) -> None:
         if self._closed.is_set():
-            raise CDPSessionClosedError(self.session_id)
+            raise CdpSessionClosedError(self.session_id)
 
     async def wait_closed(self) -> None:
         await self._closed.wait()
@@ -60,7 +60,7 @@ class SessionState:
             also_cancelled_by_caller = task.uncancel() > cancellations_by_caller
             if also_cancelled_by_caller:
                 raise
-            raise CDPSessionClosedError(self.session_id) from None
+            raise CdpSessionClosedError(self.session_id) from None
         finally:
             self._commands.discard(task)
             self._interrupted.discard(task)

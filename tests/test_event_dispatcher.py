@@ -1,23 +1,23 @@
 import pytest
 
-from cdpify.events import EventDispatcher, RawCDPEvent
+from cdpify.events import EventDispatcher, RawCdpEvent
 
 
 @pytest.mark.asyncio
 async def test_dispatch_invokes_specific_and_wildcard_handlers() -> None:
     dispatcher = EventDispatcher()
-    calls: list[tuple[str, RawCDPEvent]] = []
+    calls: list[tuple[str, RawCdpEvent]] = []
 
-    async def specific(event: RawCDPEvent) -> None:
+    async def specific(event: RawCdpEvent) -> None:
         calls.append(("specific", event))
 
-    async def wildcard(event: RawCDPEvent) -> None:
+    async def wildcard(event: RawCdpEvent) -> None:
         calls.append(("wildcard", event))
 
     dispatcher.add_handler("Page.frameNavigated", specific, session_id="S1")
     dispatcher.add_handler(None, wildcard, all_sessions=True)
 
-    event = RawCDPEvent(params={"id": 1}, session_id="S1")
+    event = RawCdpEvent(params={"id": 1}, session_id="S1")
     handled = await dispatcher.dispatch("Page.frameNavigated", event)
 
     assert handled is True
@@ -29,7 +29,7 @@ async def test_dispatch_returns_false_for_unhandled_event() -> None:
     dispatcher = EventDispatcher()
 
     handled = await dispatcher.dispatch(
-        "Page.frameNavigated", RawCDPEvent(params={"id": 1})
+        "Page.frameNavigated", RawCdpEvent(params={"id": 1})
     )
 
     assert handled is False
@@ -38,16 +38,16 @@ async def test_dispatch_returns_false_for_unhandled_event() -> None:
 @pytest.mark.asyncio
 async def test_dispatch_does_not_cross_session_boundaries() -> None:
     dispatcher = EventDispatcher()
-    calls: list[RawCDPEvent] = []
+    calls: list[RawCdpEvent] = []
 
-    async def handler(event: RawCDPEvent) -> None:
+    async def handler(event: RawCdpEvent) -> None:
         calls.append(event)
 
     dispatcher.add_handler("Network.requestWillBeSent", handler, session_id="A")
 
     handled = await dispatcher.dispatch(
         "Network.requestWillBeSent",
-        RawCDPEvent(params={}, session_id="B"),
+        RawCdpEvent(params={}, session_id="B"),
     )
 
     assert handled is False
@@ -57,16 +57,16 @@ async def test_dispatch_does_not_cross_session_boundaries() -> None:
 @pytest.mark.asyncio
 async def test_remove_handler_stops_future_dispatches() -> None:
     dispatcher = EventDispatcher()
-    calls: list[RawCDPEvent] = []
+    calls: list[RawCdpEvent] = []
 
-    async def handler(event: RawCDPEvent) -> None:
+    async def handler(event: RawCdpEvent) -> None:
         calls.append(event)
 
     dispatcher.add_handler("Runtime.consoleAPICalled", handler)
     dispatcher.remove_handler("Runtime.consoleAPICalled", handler)
 
     handled = await dispatcher.dispatch(
-        "Runtime.consoleAPICalled", RawCDPEvent(params={"id": 7})
+        "Runtime.consoleAPICalled", RawCdpEvent(params={"id": 7})
     )
 
     assert handled is False
@@ -80,10 +80,10 @@ async def test_dispatch_continues_when_handler_raises(
     dispatcher = EventDispatcher()
     calls: list[str] = []
 
-    async def broken(_: RawCDPEvent) -> None:
+    async def broken(_: RawCdpEvent) -> None:
         raise RuntimeError("boom")
 
-    async def healthy(_: RawCDPEvent) -> None:
+    async def healthy(_: RawCdpEvent) -> None:
         calls.append("healthy")
 
     dispatcher.add_handler("Runtime.exceptionThrown", broken)
@@ -91,7 +91,7 @@ async def test_dispatch_continues_when_handler_raises(
 
     with caplog.at_level("ERROR"):
         handled = await dispatcher.dispatch(
-            "Runtime.exceptionThrown", RawCDPEvent(params={"id": 1})
+            "Runtime.exceptionThrown", RawCdpEvent(params={"id": 1})
         )
 
     assert handled is True

@@ -56,7 +56,7 @@ Both send the same two commands. The differences:
 | **Typos** | Chrome rejects an unknown method, but ignores an unknown optional parameter: `returnByvalue` has no effect and raises no error | Pyright reports it in your editor, and Python raises a `TypeError` |
 | **Results** | Nested dictionaries | Dataclasses: `links.node_ids` is a `list[int]` |
 | **Replies** | You match IDs and skip events that arrive in between | Each `await` returns its own reply, even with commands running concurrently |
-| **Errors** | `reply["result"]` raises a `KeyError` | `CDPCommandError` with the method, code and Chrome's message |
+| **Errors** | `reply["result"]` raises a `KeyError` | `CdpCommandError` with the method, code and Chrome's message |
 
 For one or two commands in a script, the first version is fine. cdpify pays off
 once you use more of the protocol or need commands and events at the same time.
@@ -89,20 +89,20 @@ every event that arrives before it.
 **With cdpify**
 
 ```python
-from cdpify.domains.network import ResourceType, ResponseReceivedEvent
+from cdpify.domains import network
 
 await tab.network.enable()
-async with tab.listen(ResponseReceivedEvent, timeout_seconds=10) as responses:
+async with tab.listen(network.ResponseReceivedEvent, timeout_seconds=10) as responses:
     await tab.page.reload()
     async for event in responses:
-        if event.type is ResourceType.DOCUMENT:
+        if event.type is network.ResourceType.DOCUMENT:
             print(event.response.status, event.response.url)
             break
 ```
 
 Each `listen()` has its own buffer, so you can send commands inside the loop and
 run several listeners side by side. Events are dataclasses too: `event.type` is
-a `ResourceType` enum and `event.response.status` an `int`.
+a `network.ResourceType` enum and `event.response.status` an `int`.
 
 ## From the CDP docs to Python
 
@@ -113,7 +113,13 @@ you can keep using the [CDP reference](https://chromedevtools.github.io/devtools
 | --- | --- |
 | `DOM.getOuterHTML` | `tab.dom.get_outer_html()` |
 | `returnByValue` | `return_by_value` |
-| `Network.responseReceived` | `ResponseReceivedEvent` |
+| `Network.responseReceived` | `network.ResponseReceivedEvent` |
+| `Network.ResourceType` | `network.ResourceType` |
+
+Import a domain module once with `from cdpify.domains import network` and
+reach its events and types through it, the way the CDP reference writes
+`Network.responseReceived`. The module name also tells apart types that several
+domains define, such as `network.EnableParams` and `page.EnableParams`.
 
 If Chrome has a command that the bundled spec doesn't know yet, send it by its
 CDP name. You get the plain result dictionary back:

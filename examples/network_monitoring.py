@@ -4,12 +4,7 @@ import logging
 from _chrome import get_ws_url
 
 from cdpify import CdpConnection
-from cdpify.domains.network import (
-    LoadingFailedEvent,
-    LoadingFinishedEvent,
-    RequestWillBeSentEvent,
-    ResponseReceivedEvent,
-)
+from cdpify.domains import network
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -45,14 +40,14 @@ async def _main() -> None:
 
 
 async def _monitor_requests(connection: CdpConnection) -> None:
-    async for event in connection.listen(RequestWillBeSentEvent):
+    async for event in connection.listen(network.RequestWillBeSentEvent):
         url = event.request.url
         method = event.request.method
         print(f"📤 Request: {method} {url}")
 
 
 async def _monitor_responses(connection: CdpConnection) -> None:
-    async for event in connection.listen(ResponseReceivedEvent):
+    async for event in connection.listen(network.ResponseReceivedEvent):
         url = event.response.url
         status = event.response.status
         mime_type = event.response.mime_type
@@ -60,13 +55,13 @@ async def _monitor_responses(connection: CdpConnection) -> None:
 
 
 async def _monitor_loading_finished(connection: CdpConnection) -> None:
-    async for event in connection.listen(LoadingFinishedEvent):
+    async for event in connection.listen(network.LoadingFinishedEvent):
         request_id = event.request_id
         print(f"✓ Loading finished: {request_id}")
 
 
 async def _monitor_loading_failed(connection: CdpConnection) -> None:
-    async for event in connection.listen(LoadingFailedEvent):
+    async for event in connection.listen(network.LoadingFailedEvent):
         request_id = event.request_id
         error_text = event.error_text
         print(f"✗ Loading failed: {request_id} - {error_text}")

@@ -7,7 +7,7 @@ from functools import cache
 from types import MappingProxyType, UnionType
 from typing import Any, TypeAliasType, Union, get_args, get_origin
 
-from .error import CDPDecodeError
+from .error import CdpDecodeError
 from .shared.type_hints import is_any, is_dataclass_type, resolve_fields
 from .unset import UNSET
 
@@ -78,7 +78,7 @@ def _decode_model[T](model_type: type[T], data: Mapping[str, Any]) -> T:
         if value is not None and model_field.decoder is not None:
             try:
                 value = model_field.decoder(value)
-            except CDPDecodeError as error:
+            except CdpDecodeError as error:
                 raise error._prepend(cdp_name) from error
         values[model_field.name] = value
 
@@ -90,7 +90,7 @@ def _decode_model[T](model_type: type[T], data: Mapping[str, Any]) -> T:
             and model_field.name not in values
         ]
         if _strict_decoding.get():
-            raise CDPDecodeError(model_type, tuple(missing))
+            raise CdpDecodeError(model_type, tuple(missing))
         logger.warning(
             "CDP spec mismatch for %s. Missing fields: %s. Data keys: %s",
             model_type.__name__,

@@ -13,7 +13,7 @@ _NOT_DECODED = object()
 
 
 @dataclass(frozen=True, slots=True)
-class RawCDPEvent:
+class RawCdpEvent:
     # smelt: ignore-next[typing/untyped-dict-field] -- Each event defines its keys.
     params: Mapping[str, Any]
     session_id: str | None = None
@@ -39,7 +39,7 @@ class RawCDPEvent:
         return model
 
 
-_EventHandler = Callable[[RawCDPEvent], Awaitable[None]]
+_EventHandler = Callable[[RawCdpEvent], Awaitable[None]]
 type _HandlersByEvent = dict[str | None, list[_EventHandler]]
 
 
@@ -95,7 +95,7 @@ class EventDispatcher:
     async def dispatch(
         self,
         method: str,
-        event: RawCDPEvent | TransportEvent,
+        event: RawCdpEvent | TransportEvent,
         *,
         session: SessionState | None = None,
     ) -> bool:
@@ -114,7 +114,7 @@ class EventDispatcher:
             return False
 
         if isinstance(event, TransportEvent):
-            event = RawCDPEvent(event.params, event.session_id, method, session)
+            event = RawCdpEvent(event.params, event.session_id, method, session)
 
         any_handled = False
         for handlers in handler_groups:
