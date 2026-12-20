@@ -44,6 +44,7 @@ class CDPCommandError(CDPError):
 
     @classmethod
     def from_response(cls, method: str, error: Mapping[str, Any]) -> Self:
+        # smelt: ignore-next[modeling/excess-literal-key-lookups] -- CDP error adapter.
         return cls(
             method,
             code=error.get("code", -1),
