@@ -7,7 +7,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from enum import Enum
 from http import HTTPStatus
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, sentinel
 from uuid import UUID
 
 import pytest
@@ -226,21 +226,21 @@ async def test_proxy_from_environment_is_used_for_remote_hosts_only(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("host", "is_loopback"),
+    ("host", "expected_proxy"),
     [
-        ("localhost", True),
-        ("LOCALHOST", True),
-        ("browser.localhost", True),
-        ("127.0.0.1", True),
-        ("127.1.2.3", True),
-        ("[::1]", True),
-        ("localhost.example", False),
-        ("192.168.0.2", False),
-        ("[2001:db8::1]", False),
+        ("localhost", None),
+        ("LOCALHOST", None),
+        ("browser.localhost", None),
+        ("127.0.0.1", None),
+        ("127.1.2.3", None),
+        ("[::1]", None),
+        ("localhost.example", sentinel.proxy_omitted),
+        ("192.168.0.2", sentinel.proxy_omitted),
+        ("[2001:db8::1]", sentinel.proxy_omitted),
     ],
 )
 async def test_only_loopback_hosts_override_the_proxy_default(
-    monkeypatch: pytest.MonkeyPatch, host: str, is_loopback: bool
+    monkeypatch: pytest.MonkeyPatch, host: str, expected_proxy: object
 ) -> None:
     _set_environment_proxy(monkeypatch, 9)
     dial = AsyncMock(return_value=_ScriptedWebSocket([]))
@@ -249,8 +249,7 @@ async def test_only_loopback_hosts_override_the_proxy_default(
     async with WebSocketTransport(f"ws://{host}:9222/devtools/browser/id"):
         dial.assert_awaited_once()
 
-    proxy = dial.await_args.kwargs.get("proxy", "websockets default")
-    assert proxy == (None if is_loopback else "websockets default")
+    assert dial.await_args.kwargs.get("proxy", sentinel.proxy_omitted) is expected_proxy
 
 
 @pytest.mark.asyncio

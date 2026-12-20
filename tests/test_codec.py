@@ -87,7 +87,14 @@ def test_any_preserves_null_and_unset_omits_the_field() -> None:
     assert decode_cdp(CallArgument, {"value": None}).value is None
 
 
-@pytest.mark.parametrize("nested", [[UNSET], {"key": UNSET}, ([UNSET],)])
+@pytest.mark.parametrize(
+    "nested",
+    [
+        pytest.param([UNSET], id="list-item"),
+        pytest.param({"key": UNSET}, id="dict-value"),
+        pytest.param(([UNSET],), id="list-inside-tuple"),
+    ],
+)
 def test_unset_cannot_be_used_inside_a_json_value(nested: object) -> None:
     from cdpify.domains.runtime import CallArgument
 

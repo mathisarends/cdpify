@@ -17,10 +17,11 @@ def downloaded_specs(monkeypatch, sample_protocol_spec) -> CDPSpecs:
 @pytest.mark.parametrize(
     ("selection", "expected"),
     [
-        ([], ["Sample", "Other"]),
-        (
+        pytest.param([], ["Sample", "Other"], id="all-domains-by-default"),
+        pytest.param(
             ["--domain", "Other", "--domain", "Sample", "--domain", "Other"],
             ["Other", "Sample"],
+            id="deduplicate-in-request-order",
         ),
     ],
 )
