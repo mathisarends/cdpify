@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 ## [0.9.0] - 2026-12-15
 
 Upgrading from 0.8.0? See the
-[migration guide](docs/migration.md#080--090).
+[migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#080--090).
 
 ### Breaking changes
 
@@ -39,7 +39,7 @@ Upgrading from 0.8.0? See the
 ## [0.8.0] - 2026-12-13
 
 Upgrading from 0.7.0? See the
-[migration guide](docs/migration.md#070--080).
+[migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#070--080).
 
 ### Breaking changes
 
@@ -115,7 +115,7 @@ Upgrading from 0.7.0? See the
 
 ## [0.7.0] - 2026-12-12
 
-Upgrading from 0.6.x? See the [migration guide](docs/migration.md#06x--070)
+Upgrading from 0.6.x? See the [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#06x--070)
 for examples.
 
 ### Breaking changes
@@ -157,7 +157,7 @@ ships in 0.7.0.
 
 ## [0.6.0] - 2026-11-21
 
-See the [migration guide](docs/migration.md#05x--060) before upgrading from 0.5.x.
+See the [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#05x--060) before upgrading from 0.5.x.
 
 ### Breaking changes
 
@@ -182,7 +182,7 @@ See the [migration guide](docs/migration.md#05x--060) before upgrading from 0.5.
   The CDP wire names are unchanged by these Python renames.
 - The bundled protocol removes `Browser.addPrivacySandboxEnrollmentOverride`
   and its generated method and models, plus four enum members listed in the
-  [migration guide](docs/migration.md#bundled-protocol-changes).
+  [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#bundled-protocol-changes).
 - The bundled WebMCP spec requires `tool_id` on `Tool` and `RemovedTool`.
   `ToolInvokedEvent.tool_name` is now optional. Prefer `tool_id` to the
   deprecated `tool_name` when invoking a tool.
@@ -220,7 +220,7 @@ See the [migration guide](docs/migration.md#05x--060) before upgrading from 0.5.
 
 ## [0.5.0] - 2026-11-07
 
-See the [migration guide](docs/migration.md#04x--050) before upgrading.
+See the [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/docs/migration.md#04x--050) before upgrading.
 
 ### Breaking changes
 
