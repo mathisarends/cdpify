@@ -2,12 +2,13 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## [0.10.0] - 2026-12-20
 
 ### Breaking changes
 
 - Error classes and `RawCDPEvent` are spelled with `Cdp`, like `CdpClient` and
-  `CdpConnection`. The old names have been removed:
+  `CdpConnection` ([#78](https://github.com/mathisarends/cdpify/pull/78)).
+  Update imports, type annotations and `except` clauses to use the new names.
 
   | Old name | New name |
   | --- | --- |
@@ -20,16 +21,18 @@ All notable changes to this project are documented here.
   | `CDPEventOverflowError` | `CdpEventOverflowError` |
   | `CDPDecodeError` | `CdpDecodeError` |
   | `cdpify.events.RawCDPEvent` | `cdpify.events.RawCdpEvent` |
+  | `CDPException` | `CdpError` |
+  | `CDPConnectionException` | `CdpConnectionError` |
+  | `CDPCommandException` | `CdpCommandError` |
+  | `CDPTimeoutException` | `CdpTimeoutError` |
 
-  The deprecated aliases `CDPException`, `CDPConnectionException`,
-  `CDPCommandException` and `CDPTimeoutException` and the
-  `cdpify.deprecated_exception()` helper have been removed as well.
+  The old names and the `cdpify.deprecated_exception()` helper have been removed.
+
 - `python -m cdpify.generator` no longer accepts `--domain` and always
-  generates every domain. A partial output still imported the other domains
-  from the installed `cdpify.domains`, and `CdpClient` never used it, so it
-  could not make the client smaller. Domains are imported on first access, so
-  unused ones cost nothing. `--output-dir` still writes the full client
-  elsewhere.
+  generates every domain ([#77](https://github.com/mathisarends/cdpify/pull/77)).
+  Remove `--domain` and its value from generation scripts. You can still use
+  `--output-dir` to write the full client elsewhere. The client imports each
+  domain on first access.
 
 ## [0.9.0] - 2026-12-15
 
