@@ -114,6 +114,13 @@ style:
   str_enum_values: explicit
   module_logger_name: logger
 
+docs:
+  budgets:
+    # cdpify has no written guides. A limit of zero words rejects every new one.
+    # The README, examples and docstrings from the CDP spec cover usage.
+    docs/**: 0
+    "**/*.md": 0
+
 rules:
   architecture/uncovered-source: error
   architecture/unclassified-module: error
@@ -234,6 +241,8 @@ rules:
   tests/unbounded-wait: {severity: error, polling_loops: true}
   tests/vacuous-assertion: error
 
+  docs/excess-document-words: error
+
   meta/missing-tool-suppression-reason: error
   meta/unused-allowance: error
   meta/unused-suppression: error
@@ -250,6 +259,15 @@ overrides:
       pydantic/prefer-secret-type: error
 
 ignore:
+  - rule: docs/excess-document-words
+    paths: [README.md]
+    reason: PyPI and GitHub show it as the project page.
+  - rule: docs/excess-document-words
+    paths: [CHANGELOG.md]
+    reason: Release notes tell users what changes when they upgrade.
+  - rule: docs/excess-document-words
+    paths: [".agents/skills/smelt/**"]
+    reason: smelt skill install writes these files.
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.

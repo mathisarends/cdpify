@@ -8,8 +8,8 @@
 
 CDP is JSON over a WebSocket, so you can use it from Python without a client
 library. Here is the same task with and without cdpify: count the links on a page.
-`page_ws_url` is the tab's WebSocket URL, and [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md#find-a-websocket-url)
-shows where to find it.
+`page_ws_url` is the tab's WebSocket URL, and [Get started](#get-started) shows
+where to find it.
 
 ### Without cdpify
 
@@ -132,30 +132,25 @@ Requires **Python 3.12+**. The core has no required dependencies. The
 `websocket` extra adds the Chrome transport, and `orjson` is optional for
 faster JSON encoding and decoding.
 
-Follow [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md)
-to start Chrome and find a page's WebSocket URL. Inside
-`async with CdpConnection(page_ws_url) as tab:` you can run the examples above.
-For several tabs, `await browser.attach(target_id)` returns a session-bound
-`CdpClient` with the same domain namespaces.
+Start Chrome with remote debugging and its own profile directory:
 
-Upgrading? The [migration guide](https://github.com/mathisarends/cdpify/blob/main/docs/migration.md)
-lists what to change for each release. Coming from 0.6.x, start by replacing
-`CdpClient(page_ws_url)` with `CdpConnection(page_ws_url)`.
+```bash
+google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/cdpify-profile
+```
 
-## Explore cdpify
+`http://127.0.0.1:9222/json` then lists the open tabs. Pass the
+`webSocketDebuggerUrl` of an entry with `"type": "page"` to `CdpConnection` as
+`page_ws_url`. Inside `async with CdpConnection(page_ws_url) as tab:` you can run
+the examples above.
 
-| Task | Guide |
-| --- | --- |
-| Connect to an existing tab and run JavaScript | [First steps](https://github.com/mathisarends/cdpify/blob/main/docs/01-first-steps.md) |
-| Wait for a page load or stream network requests | [Events](https://github.com/mathisarends/cdpify/blob/main/docs/02-events.md) |
-| Drive several tabs over one connection | [Multiple targets](https://github.com/mathisarends/cdpify/blob/main/docs/03-sessions.md) |
-| Set deadlines and handle failed commands | [Timeouts and errors](https://github.com/mathisarends/cdpify/blob/main/docs/04-timeouts-and-errors.md) |
-| Tune buffering or bring your own transport | [Configuration and transports](https://github.com/mathisarends/cdpify/blob/main/docs/05-configuration-and-transports.md) |
-| Extract links, capture console output or mock an API | [Cookbook](https://github.com/mathisarends/cdpify/blob/main/docs/cookbook.md) |
+For several tabs, connect to the `webSocketDebuggerUrl` from
+`http://127.0.0.1:9222/json/version` instead. `await browser.attach(target_id)`
+returns a session-bound `CdpClient` with the same domain namespaces.
 
-Browse the [runnable examples](https://github.com/mathisarends/cdpify/tree/main/examples)
-or see the [development guide](https://github.com/mathisarends/cdpify/blob/main/docs/development.md)
-to run tests and regenerate the client. Check the
-[changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md) before upgrading.
+The [runnable examples](https://github.com/mathisarends/cdpify/tree/main/examples)
+start Chrome for you on Linux and Windows. They cover navigation, network
+monitoring and screencasts.
+Check the [changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md)
+before upgrading.
 
 The code generator was inspired by [`cdp-use`](https://github.com/browser-use/cdp-use).
