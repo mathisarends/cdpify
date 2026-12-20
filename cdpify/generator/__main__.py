@@ -4,7 +4,6 @@ from pathlib import Path
 
 from .downloader import download_specs
 from .generator import generate_domains
-from .schemas import CDPSpecs, Domain
 
 _PROJECT_ROOT = Path(__file__).parents[2]
 _DEFAULT_SPEC_DIR = _PROJECT_ROOT / "specs"
@@ -18,11 +17,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"Downloading CDP specifications to {args.spec_dir}...")
     specs = download_specs(args.spec_dir)
 
-    try:
-        domains = _select_domains(specs, args.domain_names)
-    except ValueError as error:
-        parser.error(str(error))
-
+    domains = specs.all_domains
     print(f"Generating {len(domains)} CDP domains in {args.output_dir}...")
     generate_domains(domains, args.output_dir)
     print("Generation complete.")
@@ -30,13 +25,6 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 def _create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Generate the typed CDP client.")
-    parser.add_argument(
-        "--domain",
-        action="append",
-        dest="domain_names",
-        metavar="NAME",
-        help="generate only this CDP domain; may be specified multiple times",
-    )
     parser.add_argument(
         "--spec-dir",
         type=Path,
@@ -50,27 +38,6 @@ def _create_parser() -> argparse.ArgumentParser:
         help=f"directory for generated modules (default: {_DEFAULT_OUTPUT_DIR})",
     )
     return parser
-
-
-def _select_domains(specs: CDPSpecs, requested_names: list[str] | None) -> list[Domain]:
-    if requested_names is None:
-        return specs.all_domains
-
-    domains: list[Domain] = []
-    unknown_names: list[str] = []
-
-    for name in dict.fromkeys(requested_names):
-        domain = specs.get_domain(name)
-        if domain is None:
-            unknown_names.append(name)
-        else:
-            domains.append(domain)
-
-    if unknown_names:
-        joined_names = ", ".join(unknown_names)
-        raise ValueError(f"Unknown CDP domain(s): {joined_names}")
-
-    return domains
 
 
 if __name__ == "__main__":
