@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Breaking changes
+
+- `python -m cdpify.generator` no longer accepts `--domain` and always
+  generates every domain. A partial output still imported the other domains
+  from the installed `cdpify.domains`, and `CdpClient` never used it, so it
+  could not make the client smaller. Domains are imported on first access, so
+  unused ones cost nothing. `--output-dir` still writes the full client
+  elsewhere.
+
 ## [0.9.0] - 2026-12-15
 
 Upgrading from 0.8.0? See the

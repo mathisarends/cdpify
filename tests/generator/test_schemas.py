@@ -56,19 +56,3 @@ class TestCDPSpecs:
     def test_version_string(self) -> None:
         specs = self._make_specs([], [])
         assert specs.version_string == "1.3"
-
-    def test_get_domain_finds_browser_domain(self) -> None:
-        specs = self._make_specs(["DOM"], [])
-        domain = specs.get_domain("DOM")
-        assert domain is not None
-        assert domain.domain == "DOM"
-
-    def test_get_domain_finds_js_domain(self) -> None:
-        specs = self._make_specs([], ["Runtime"])
-        domain = specs.get_domain("Runtime")
-        assert domain is not None
-        assert domain.domain == "Runtime"
-
-    def test_get_domain_returns_none_when_missing(self) -> None:
-        specs = self._make_specs(["DOM"], [])
-        assert specs.get_domain("Nonexistent") is None

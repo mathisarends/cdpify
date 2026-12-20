@@ -82,9 +82,3 @@ class CDPSpecs(BaseModel):
     @property
     def version_string(self) -> str:
         return f"{self.browser.version.major}.{self.browser.version.minor}"
-
-    def get_domain(self, name: str) -> Domain | None:
-        for domain in self.all_domains:
-            if domain.domain == name:
-                return domain
-        return None
