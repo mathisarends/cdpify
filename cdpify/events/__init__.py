@@ -1,4 +1,4 @@
-from .dispatcher import EventDispatcher, RawCDPEvent
+from .dispatcher import EventDispatcher, RawCdpEvent
 from .router import EventRouter
 from .session import SessionState
 from .subscription import EventSubscription
@@ -7,6 +7,6 @@ __all__ = [
     "EventDispatcher",
     "EventRouter",
     "EventSubscription",
-    "RawCDPEvent",
+    "RawCdpEvent",
     "SessionState",
 ]

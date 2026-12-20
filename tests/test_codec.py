@@ -4,10 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from cdpify import UNSET, CDPDecodeError, UnsetType
+from cdpify import UNSET, CdpDecodeError, UnsetType, decode_cdp, encode_cdp
 from cdpify import decode_cdp as public_decode_cdp
 from cdpify import encode_cdp as public_encode_cdp
-from cdpify.codec import decode_cdp, encode_cdp
 from cdpify.shared import type_hints
 
 
@@ -64,7 +63,7 @@ def test_construct_handles_missing_required_fields_with_none(caplog) -> None:
 
 
 def test_missing_required_fields_raise_structured_decode_error() -> None:
-    with pytest.raises(CDPDecodeError) as error:
+    with pytest.raises(CdpDecodeError) as error:
         decode_cdp(_Parent, {})
     assert error.value.model_type is _Parent
     assert error.value.missing_fields == ("child",)
@@ -72,7 +71,7 @@ def test_missing_required_fields_raise_structured_decode_error() -> None:
 
 def test_strictness_propagates_to_nested_models_and_does_not_leak() -> None:
     assert decode_cdp(_Parent, {"child": {}}, strict=False).child.child_value is None
-    with pytest.raises(CDPDecodeError) as error:
+    with pytest.raises(CdpDecodeError) as error:
         decode_cdp(_Parent, {"child": {}})
     assert error.value.path == ("child",)
     assert error.value.missing_fields == ("child_value",)
@@ -109,7 +108,7 @@ def test_required_any_accepts_explicit_null() -> None:
 
     assert encode_cdp(Required(value=None)) == {"value": None}
     assert decode_cdp(Required, {"value": None}).value is None
-    with pytest.raises(CDPDecodeError):
+    with pytest.raises(CdpDecodeError):
         decode_cdp(Required, {})
 
 

@@ -9,8 +9,12 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedOK
 from websockets.http11 import Request
 
-from cdpify import CdpConnection, EventSubscription
-from cdpify.error import CDPConnectionError, CDPStreamClosedError
+from cdpify import (
+    CdpConnection,
+    CdpConnectionError,
+    CdpStreamClosedError,
+    EventSubscription,
+)
 from cdpify.transports import websocket as websocket_module
 
 
@@ -109,7 +113,7 @@ async def test_browser_closure_ends_listeners_and_client_can_reconnect() -> None
                 events = client.listen(_Event)
                 await client.execute("Test.command", timeout_seconds=2.0)
                 assert await events.next(timeout_seconds=2.0) == _Event(expected)
-                with pytest.raises(CDPStreamClosedError):
+                with pytest.raises(CdpStreamClosedError):
                     await events.next(timeout_seconds=2.0)
             assert [event async for event in events] == []
 
@@ -135,7 +139,7 @@ async def test_immediate_reconnect_after_interrupted_command() -> None:
         await client.connect()
         old = client.for_session("S1")
         previous = old.listen(_Event)
-        with pytest.raises(CDPConnectionError, match="browser restarted"):
+        with pytest.raises(CdpConnectionError, match="browser restarted"):
             await old.execute("Test.interrupt")
 
         async with client:
@@ -191,7 +195,7 @@ async def test_overlapping_connects_open_only_one_socket(
         await connection.disconnect()
 
         assert first_result is None
-        assert isinstance(second_result, CDPConnectionError)
+        assert isinstance(second_result, CdpConnectionError)
         assert str(second_result) == "Already connected"
         assert len(sockets) == 1
         await asyncio.wait_for(sockets[0].wait_closed(), timeout=5.0)
@@ -211,10 +215,10 @@ async def test_failed_callback_connection_closes_existing_subscriptions(
     client = CdpConnection("ws://example", max_queue_size=1)
     events = client.listen(_Event)
 
-    with pytest.raises(CDPConnectionError, match="Connection refused"):
+    with pytest.raises(CdpConnectionError, match="Connection refused"):
         await client.connect()
 
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await events.next(timeout_seconds=1.0)
     await asyncio.wait_for(client.disconnect(), timeout=1.0)
 
@@ -248,7 +252,7 @@ async def test_disconnect_waits_for_shared_cleanup(
     try:
         assert not first.done()
         assert not second.done()
-        with pytest.raises(CDPConnectionError):
+        with pytest.raises(CdpConnectionError):
             await client.execute("Runtime.evaluate", timeout_seconds=0.01)
     finally:
         await _finish_close(socket, first, second)
@@ -256,7 +260,7 @@ async def test_disconnect_waits_for_shared_cleanup(
     await asyncio.wait_for(second, timeout=1.0)
     assert not client.is_connected
     assert socket.close_calls == 1
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await events.next(timeout_seconds=1.0)
     await client.disconnect()
 
@@ -281,7 +285,7 @@ async def test_cancelling_one_disconnect_waiter_leaves_shared_cleanup_running(
     await asyncio.wait_for(second, timeout=1.0)
     assert not client.is_connected
     assert socket.close_calls == 1
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await events.next(timeout_seconds=1.0)
     await client.disconnect()
 

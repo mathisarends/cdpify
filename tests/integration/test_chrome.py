@@ -8,11 +8,16 @@ import time
 import pytest
 import pytest_asyncio
 
-from cdpify import CdpClient, CdpConnection, CDPTimeoutError
+from cdpify import (
+    CdpClient,
+    CdpConnection,
+    CdpSessionClosedError,
+    CdpStreamClosedError,
+    CdpTimeoutError,
+)
 from cdpify.domains.page import FrameNavigatedEvent, LoadEventFiredEvent
 from cdpify.domains.runtime import CallArgument, ConsoleAPICalledEvent
 from cdpify.domains.target import AttachedToTargetEvent
-from cdpify.error import CDPSessionClosedError, CDPStreamClosedError
 from cdpify.transports import websocket as websocket_module
 
 pytestmark = pytest.mark.integration
@@ -155,13 +160,13 @@ async def test_session_events_end_when_chrome_detaches_target(connection) -> Non
     async with tab.listen_raw() as events:
         await connection.target.detach_from_target(session_id=tab.session_id)
 
-        with pytest.raises(CDPStreamClosedError):
+        with pytest.raises(CdpStreamClosedError):
             while True:
                 await events.next(timeout_seconds=2.0)
 
-    with pytest.raises(CDPSessionClosedError):
+    with pytest.raises(CdpSessionClosedError):
         tab.listen_raw()
-    with pytest.raises(CDPSessionClosedError):
+    with pytest.raises(CdpSessionClosedError):
         await tab.page.enable()
     assert connection.is_connected
 
@@ -176,7 +181,7 @@ async def test_connection_stays_usable_after_outer_timeout(
             await tab.runtime.evaluate(
                 expression="new Promise(() => {})", await_promise=True
             )
-    assert not isinstance(error.value, CDPTimeoutError)
+    assert not isinstance(error.value, CdpTimeoutError)
     assert (
         await tab.runtime.evaluate(expression="2 + 2", return_by_value=True)
     ).result.value == 4
@@ -226,9 +231,9 @@ async def test_detach_releases_only_one_attachment(connection: CdpConnection) ->
     assert first.session_id != second.session_id
     async with first.listen_raw() as events:
         await first.detach()
-        with pytest.raises(CDPStreamClosedError):
+        with pytest.raises(CdpStreamClosedError):
             await events.next(timeout_seconds=2)
-    with pytest.raises(CDPSessionClosedError):
+    with pytest.raises(CdpSessionClosedError):
         await first.page.enable()
     result = await second.runtime.evaluate(expression="2 + 2")
     assert result.result.value == 4
@@ -259,7 +264,7 @@ async def test_command_in_flight_fails_when_its_tab_closes(
 
     await connection.target.close_target(target_id=tab.target_id)
 
-    with pytest.raises(CDPSessionClosedError) as error:
+    with pytest.raises(CdpSessionClosedError) as error:
         await asyncio.wait_for(pending, timeout=5)
     assert error.value.session_id == tab.session_id
     await asyncio.wait_for(tab.wait_closed(), timeout=5)
@@ -309,7 +314,7 @@ async def test_worker_session_ends_when_its_parent_detaches(
     await tab.detach()
 
     assert worker.is_closed is True
-    with pytest.raises(CDPSessionClosedError):
+    with pytest.raises(CdpSessionClosedError):
         await worker.runtime.evaluate(expression="1")
 
 

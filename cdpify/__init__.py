@@ -1,20 +1,14 @@
 from .client import CdpClient, CdpConnection, ReceivedEvent
 from .codec import decode_cdp, encode_cdp
 from .error import (
-    CDPCommandError,
-    CDPConnectionError,
-    CDPDecodeError,
-    CDPError,
-    CDPEventOverflowError,
-    CDPSessionClosedError,
-    CDPStreamClosedError,
-    CDPTimeoutError,
-)
-from .error import (  # smelt: ignore[api/reexport-convention] -- Legacy API.
-    deprecated_exception as deprecated_exception,
-)
-from .error import (
-    exception_getattr as _exception_getattr,
+    CdpCommandError,
+    CdpConnectionError,
+    CdpDecodeError,
+    CdpError,
+    CdpEventOverflowError,
+    CdpSessionClosedError,
+    CdpStreamClosedError,
+    CdpTimeoutError,
 )
 from .event_queue import OverflowPolicy
 from .events import EventSubscription
@@ -32,18 +26,15 @@ __all__ = [
     "encode_cdp",
     "Transport",
     "TransportEvent",
-    "CDPError",
-    "CDPConnectionError",
-    "CDPCommandError",
-    "CDPTimeoutError",
-    "CDPSessionClosedError",
-    "CDPStreamClosedError",
-    "CDPDecodeError",
-    "CDPEventOverflowError",
+    "CdpError",
+    "CdpConnectionError",
+    "CdpCommandError",
+    "CdpTimeoutError",
+    "CdpSessionClosedError",
+    "CdpStreamClosedError",
+    "CdpDecodeError",
+    "CdpEventOverflowError",
     "OverflowPolicy",
     "UNSET",
     "UnsetType",
 ]
-
-
-__getattr__ = _exception_getattr(__name__)

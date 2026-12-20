@@ -5,24 +5,23 @@ from collections.abc import Callable
 
 import pytest
 
-import cdpify
-from cdpify import error
-from cdpify.domains.network import Response
-from cdpify.error import (
-    CDPCommandError,
-    CDPConnectionError,
-    CDPDecodeError,
-    CDPError,
-    CDPEventOverflowError,
-    CDPSessionClosedError,
-    CDPStreamClosedError,
-    CDPTimeoutError,
+from cdpify import (
+    CdpCommandError,
+    CdpConnectionError,
+    CdpDecodeError,
+    CdpError,
+    CdpEventOverflowError,
+    CdpSessionClosedError,
+    CdpStreamClosedError,
+    CdpTimeoutError,
+    error,
 )
+from cdpify.domains.network import Response
 from cdpify.shared.decorators import deprecated
 
 
 def test_command_error_from_empty_response_uses_defaults() -> None:
-    error = CDPCommandError.from_response("Page.enable", {})
+    error = CdpCommandError.from_response("Page.enable", {})
 
     assert error.code == -1
     assert error.message == "Unknown error"
@@ -31,7 +30,7 @@ def test_command_error_from_empty_response_uses_defaults() -> None:
 
 
 def test_command_error_includes_data_in_message() -> None:
-    error = CDPCommandError.from_response(
+    error = CdpCommandError.from_response(
         "DOM.getDocument",
         {"code": -32602, "message": "Invalid parameters", "data": "depth: int"},
     )
@@ -42,18 +41,18 @@ def test_command_error_includes_data_in_message() -> None:
 
 
 def test_timeout_error_is_builtin_timeout_error() -> None:
-    assert issubclass(CDPTimeoutError, TimeoutError)
+    assert issubclass(CdpTimeoutError, TimeoutError)
 
 
 _ERRORS = [
-    CDPError("failed"),
-    CDPConnectionError("Not connected"),
-    CDPSessionClosedError("S1"),
-    CDPCommandError("Page.navigate", -32000, "Cannot navigate", {"reason": "x"}),
-    CDPTimeoutError("Page.enable timed out after 1s"),
-    CDPStreamClosedError("closed"),
-    CDPEventOverflowError(10, 11),
-    CDPDecodeError(Response, ("status", "headers"), path=("response", "nested")),
+    CdpError("failed"),
+    CdpConnectionError("Not connected"),
+    CdpSessionClosedError("S1"),
+    CdpCommandError("Page.navigate", -32000, "Cannot navigate", {"reason": "x"}),
+    CdpTimeoutError("Page.enable timed out after 1s"),
+    CdpStreamClosedError("closed"),
+    CdpEventOverflowError(10, 11),
+    CdpDecodeError(Response, ("status", "headers"), path=("response", "nested")),
 ]
 
 
@@ -61,7 +60,7 @@ def test_copy_cases_cover_every_error_class() -> None:
     defined = {
         value
         for value in vars(error).values()
-        if isinstance(value, type) and issubclass(value, CDPError)
+        if isinstance(value, type) and issubclass(value, CdpError)
     }
 
     assert {type(case) for case in _ERRORS} == defined
@@ -74,7 +73,7 @@ def test_copy_cases_cover_every_error_class() -> None:
 )
 @pytest.mark.parametrize("case", _ERRORS, ids=lambda case: type(case).__name__)
 def test_errors_survive_copying_and_pickling(
-    case: CDPError, clone: Callable[[CDPError], CDPError]
+    case: CdpError, clone: Callable[[CdpError], CdpError]
 ) -> None:
     original = copy.copy(case)
     original.add_note("while loading the page")
@@ -86,25 +85,6 @@ def test_errors_survive_copying_and_pickling(
     assert str(result) == str(case)
     assert result.args == case.args
     assert vars(result) == {**vars(case), "__notes__": ["while loading the page"]}
-
-
-@pytest.mark.parametrize("module", [cdpify, error])
-@pytest.mark.parametrize(
-    ("old_name", "new_name"),
-    [
-        ("CDPException", "CDPError"),
-        ("CDPConnectionException", "CDPConnectionError"),
-        ("CDPCommandException", "CDPCommandError"),
-        ("CDPTimeoutException", "CDPTimeoutError"),
-    ],
-)
-def test_old_exception_names_are_deprecated_aliases(
-    module: object, old_name: str, new_name: str
-) -> None:
-    with pytest.deprecated_call(match=new_name):
-        alias = getattr(module, old_name)
-
-    assert alias is getattr(error, new_name)
 
 
 def test_deprecated_function_warns_at_call_site() -> None:

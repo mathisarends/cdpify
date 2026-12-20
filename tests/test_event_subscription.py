@@ -10,9 +10,8 @@ from unittest.mock import Mock, create_autospec
 
 import pytest
 
-from cdpify.error import CDPStreamClosedError
-from cdpify.events import EventRouter, RawCDPEvent
-from cdpify.transport import TransportEvent
+from cdpify import CdpStreamClosedError, TransportEvent
+from cdpify.events import EventRouter, RawCdpEvent
 
 
 @dataclass
@@ -112,7 +111,7 @@ async def test_zero_timeout_reads_buffered_events_or_reports_empty_queue() -> No
     await router.dispatch(_event(2))
     router.close()
     assert await events.next(timeout_seconds=0) == _Event(2)
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await events.next(timeout_seconds=0)
 
 
@@ -136,7 +135,7 @@ async def test_router_close_drains_buffered_events_then_ends() -> None:
     assert not events.closed
     assert await events.next() == _Event(value=1)
     assert events.closed
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await events.next()
 
 
@@ -205,7 +204,7 @@ async def test_detaching_session_ends_only_its_subscriptions_after_drain() -> No
     assert await parent.next(timeout_seconds=1.0) == notification
     assert await asyncio.wait_for(reader, timeout=1.0) is None
     assert await detached.next(timeout_seconds=1.0) == _Event(1)
-    with pytest.raises(CDPStreamClosedError):
+    with pytest.raises(CdpStreamClosedError):
         await detached.next(timeout_seconds=1.0)
 
     await router.dispatch(_event(2))
@@ -316,7 +315,7 @@ def _observe_construction(monkeypatch: pytest.MonkeyPatch, event_type: type) -> 
 async def test_unmatched_events_skip_raw_event_construction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    construct = _observe_construction(monkeypatch, RawCDPEvent)
+    construct = _observe_construction(monkeypatch, RawCdpEvent)
     router = EventRouter()
     async with (
         router.listen_raw(session_id="other"),
@@ -330,7 +329,7 @@ async def test_unmatched_events_skip_raw_event_construction(
 async def test_unobserved_attach_and_detach_still_update_session_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    construct = _observe_construction(monkeypatch, RawCDPEvent)
+    construct = _observe_construction(monkeypatch, RawCdpEvent)
     router = EventRouter()
     attached = TransportEvent(
         "Target.attachedToTarget",
@@ -354,7 +353,7 @@ async def test_unobserved_attach_and_detach_still_update_session_state(
 async def test_matching_listeners_decode_once_and_share_model(
     monkeypatch: pytest.MonkeyPatch, session_id: str | None
 ) -> None:
-    raw = _observe_construction(monkeypatch, RawCDPEvent)
+    raw = _observe_construction(monkeypatch, RawCdpEvent)
     construct = _observe_construction(monkeypatch, _Event)
     router = EventRouter()
     first = router.listen(_Event, session_id=session_id)
@@ -430,7 +429,7 @@ async def test_raw_listeners_share_a_snapshot_with_lazy_decoding() -> None:
 
 def test_direct_raw_event_snapshots_even_a_live_mapping_view() -> None:
     params = {"value": 1}
-    raw = RawCDPEvent(params=MappingProxyType(params))
+    raw = RawCdpEvent(params=MappingProxyType(params))
     params.clear()
     with pytest.raises(TypeError):
         del raw.params["value"]

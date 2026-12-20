@@ -7,7 +7,7 @@ from functools import partial
 from typing import Any, Literal, Self
 
 from .domains import DomainAccessors
-from .error import CDPConnectionError, CDPError
+from .error import CdpConnectionError, CdpError
 from .event_queue import OverflowPolicy
 from .events import EventRouter, EventSubscription, SessionState
 from .executor import BoundCommandExecutor
@@ -139,7 +139,7 @@ class CdpConnection(_CdpEndpoint):
     async def connect(self) -> None:
         async with self._connection_lock:
             if self.is_connected:
-                raise CDPConnectionError("Already connected")
+                raise CdpConnectionError("Already connected")
             if self._disconnect_task is not None:
                 await _wait_without_cancelling_or_raising(self._disconnect_task)
             self._disconnect_task = None
@@ -332,7 +332,7 @@ class CdpClient(_CdpEndpoint):
         parent = self.parent
         try:
             await parent.target.detach_from_target(session_id=self.session_id)
-        except CDPError:
+        except CdpError:
             ended_while_detaching = self.is_closed
             if ended_while_detaching:
                 return

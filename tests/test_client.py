@@ -6,8 +6,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from cdpify.client import CdpConnection
-from cdpify.error import CDPConnectionError
+from cdpify import CdpConnection, CdpConnectionError
 from cdpify.transport import EventHandler, TransportEvent
 
 
@@ -201,7 +200,7 @@ class _FailingTransport(_FakeTransport):
 class _FailingCallbackTransport(_FailingTransport):
     def set_event_handler(self, handler: EventHandler | None) -> None:
         if self.is_connected:
-            raise CDPConnectionError("Set the event handler before connecting")
+            raise CdpConnectionError("Set the event handler before connecting")
         self.handler = handler
 
 
@@ -244,7 +243,7 @@ async def test_disconnect_retries_a_transport_that_stayed_open_after_failing(
 
         with pytest.raises(OSError, match="close failed"):
             await connection.disconnect()
-        with pytest.raises(CDPConnectionError, match="Already connected"):
+        with pytest.raises(CdpConnectionError, match="Already connected"):
             await connection.connect()
         await connection.disconnect()
         assert not connection.is_connected

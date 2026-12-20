@@ -6,7 +6,7 @@ from enum import StrEnum
 
 import pytest
 
-from cdpify.codec import decode_cdp, encode_cdp
+from cdpify import decode_cdp, encode_cdp
 from cdpify.shared.enums import CDPStrEnum
 
 

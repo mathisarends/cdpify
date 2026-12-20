@@ -1,18 +1,17 @@
 from __future__ import annotations
 
-import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from functools import partial
 from typing import Any, Self
 
 
-class CDPError(Exception): ...
+class CdpError(Exception): ...
 
 
-class CDPConnectionError(CDPError): ...
+class CdpConnectionError(CdpError): ...
 
 
-class CDPSessionClosedError(CDPConnectionError):
+class CdpSessionClosedError(CdpConnectionError):
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
         super().__init__(f"Session {session_id!r} is closed")
@@ -21,7 +20,7 @@ class CDPSessionClosedError(CDPConnectionError):
         return type(self), (self.session_id,), self.__dict__
 
 
-class CDPCommandError(CDPError):
+class CdpCommandError(CdpError):
     def __init__(
         self,
         method: str,
@@ -53,13 +52,13 @@ class CDPCommandError(CDPError):
         )
 
 
-class CDPTimeoutError(CDPError, TimeoutError): ...
+class CdpTimeoutError(CdpError, TimeoutError): ...
 
 
-class CDPStreamClosedError(CDPError): ...
+class CdpStreamClosedError(CdpError): ...
 
 
-class CDPEventOverflowError(CDPError):
+class CdpEventOverflowError(CdpError):
     def __init__(self, max_queue_size: int, dropped_events: int) -> None:
         self.max_queue_size = max_queue_size
         self.dropped_events = dropped_events
@@ -73,7 +72,7 @@ class CDPEventOverflowError(CDPError):
         return type(self), (self.max_queue_size, self.dropped_events), self.__dict__
 
 
-class CDPDecodeError(CDPError):
+class CdpDecodeError(CdpError):
     def __init__(
         self,
         model_type: type,
@@ -94,37 +93,5 @@ class CDPDecodeError(CDPError):
         rebuild = partial(type(self), path=self.path)
         return rebuild, (self.model_type, self.missing_fields), self.__dict__
 
-    def _prepend(self, name: str) -> CDPDecodeError:
+    def _prepend(self, name: str) -> CdpDecodeError:
         return type(self)(self.model_type, self.missing_fields, path=(name, *self.path))
-
-
-def deprecated_exception(name: str) -> type[CDPError] | None:
-    replacement = _DEPRECATED_NAMES.get(name)
-    if replacement is not None:
-        warnings.warn(
-            f"{name} is deprecated, use {replacement.__name__} instead",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-    return replacement
-
-
-def exception_getattr(module_name: str) -> Callable[[str], type[CDPError]]:
-    def __getattr__(name: str) -> type[CDPError]:
-        replacement = deprecated_exception(name)
-        if replacement is None:
-            raise AttributeError(f"module {module_name!r} has no attribute {name!r}")
-        return replacement
-
-    return __getattr__
-
-
-_DEPRECATED_NAMES = {
-    "CDPException": CDPError,
-    "CDPConnectionException": CDPConnectionError,
-    "CDPCommandException": CDPCommandError,
-    "CDPTimeoutException": CDPTimeoutError,
-}
-
-
-__getattr__ = exception_getattr(__name__)

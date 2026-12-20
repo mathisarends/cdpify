@@ -6,6 +6,24 @@ All notable changes to this project are documented here.
 
 ### Breaking changes
 
+- Error classes and `RawCDPEvent` are spelled with `Cdp`, like `CdpClient` and
+  `CdpConnection`. The old names have been removed:
+
+  | Old name | New name |
+  | --- | --- |
+  | `CDPError` | `CdpError` |
+  | `CDPConnectionError` | `CdpConnectionError` |
+  | `CDPSessionClosedError` | `CdpSessionClosedError` |
+  | `CDPCommandError` | `CdpCommandError` |
+  | `CDPTimeoutError` | `CdpTimeoutError` |
+  | `CDPStreamClosedError` | `CdpStreamClosedError` |
+  | `CDPEventOverflowError` | `CdpEventOverflowError` |
+  | `CDPDecodeError` | `CdpDecodeError` |
+  | `cdpify.events.RawCDPEvent` | `cdpify.events.RawCdpEvent` |
+
+  The deprecated aliases `CDPException`, `CDPConnectionException`,
+  `CDPCommandException` and `CDPTimeoutException` and the
+  `cdpify.deprecated_exception()` helper have been removed as well.
 - `python -m cdpify.generator` no longer accepts `--domain` and always
   generates every domain. A partial output still imported the other domains
   from the installed `cdpify.domains`, and `CdpClient` never used it, so it

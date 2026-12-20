@@ -6,7 +6,7 @@ from pathlib import Path
 from _chrome import get_ws_url
 
 from cdpify import CdpConnection
-from cdpify.domains.page import ScreencastFrameEvent
+from cdpify.domains import page
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -36,7 +36,7 @@ async def _main():
 
         frame_count = 0
         try:
-            async for event in connection.listen(ScreencastFrameEvent):
+            async for event in connection.listen(page.ScreencastFrameEvent):
                 frame_count += 1
                 print(f"🎬 Frame {frame_count} received!")
 
