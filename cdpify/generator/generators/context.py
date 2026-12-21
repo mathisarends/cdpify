@@ -1,7 +1,7 @@
 import re
 
 from cdpify.generator.schemas import Parameter
-from cdpify.shared.naming import to_snake_case
+from cdpify.protocol.naming import to_snake_case
 
 _CROSS_DOMAIN_PATTERN = re.compile(r"\b([a-z][a-z0-9_]*)\.([A-Z][a-zA-Z0-9]*)\b")
 

@@ -48,7 +48,7 @@ def test_method_without_params_or_returns(simple_domain: Domain) -> None:
 def test_deprecated_command_gets_decorator(simple_domain: Domain) -> None:
     output = domain_generator.generate(simple_domain)
 
-    assert "from cdpify.shared.decorators import deprecated" in output
+    assert "from cdpify.protocol.decorators import deprecated" in output
     legacy_block = output.split("async def legacy_op")[0]
     assert legacy_block.rstrip().endswith(
         '@deprecated("Sample.legacyOp is deprecated")'
@@ -62,7 +62,7 @@ def test_no_deprecated_import_when_no_deprecated_commands() -> None:
     )
 
     output = domain_generator.generate(domain)
-    assert "from cdpify.shared.decorators import deprecated" not in output
+    assert "from cdpify.protocol.decorators import deprecated" not in output
 
 
 def test_protocol_session_id_keeps_its_natural_name() -> None:

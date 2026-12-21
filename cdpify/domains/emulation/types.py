@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 
 @dataclass(kw_only=True, slots=True)

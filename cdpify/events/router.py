@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
-from cdpify.error import CdpSessionClosedError
+from cdpify.error import CdpArgumentError, CdpSessionClosedError
 from cdpify.event_queue import EventQueue, OverflowPolicy, validate_queue_options
 from cdpify.transport import TransportEvent
 
@@ -41,7 +41,7 @@ class EventRouter:
 
     def session(self, session_id: str) -> SessionState:
         if not session_id:
-            raise ValueError("session_id must not be empty")
+            raise CdpArgumentError("session_id must not be empty")
         state = self._sessions.get(session_id)
         if state is not None:
             return state
@@ -262,16 +262,16 @@ def _resolve_event_types(
 ) -> dict[str, type]:
     match event_types:
         case ():
-            raise TypeError("Pass at least one event type to listen for")
+            raise CdpArgumentError("Pass at least one event type to listen for")
         case (event_type,) if event_name is not None:
             return {event_name: event_type}
     if event_name is not None:
-        raise TypeError("event_name= renames a single event type")
+        raise CdpArgumentError("event_name= renames a single event type")
     types_by_name: dict[str, type] = {}
     for event_type in event_types:
         name = _event_name(event_type)
         if types_by_name.setdefault(name, event_type) is not event_type:
-            raise TypeError(f"{name} is listed with more than one event class")
+            raise CdpArgumentError(f"{name} is listed with more than one event class")
     return types_by_name
 
 
@@ -285,7 +285,7 @@ def _decoder(types_by_name: dict[str, type]) -> Callable[[RawCdpEvent], Any]:
 def _event_name(event_type: type) -> str:
     name = getattr(event_type, "__cdp_event__", None)
     if not isinstance(name, str):
-        raise TypeError(
+        raise CdpArgumentError(
             f"{event_type.__qualname__} does not define __cdp_event__; "
             "pass event_name= to listen for it"
         )

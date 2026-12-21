@@ -4,8 +4,8 @@
 
 from typing import TYPE_CHECKING
 
-from cdpify.shared.lazy import lazy_exports
-from cdpify.shared.naming import to_snake_case
+from cdpify.protocol.lazy import lazy_exports
+from cdpify.protocol.naming import to_snake_case
 
 from .accessors import DomainAccessors
 

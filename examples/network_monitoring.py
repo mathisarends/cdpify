@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from _chrome import get_ws_url
+from chrome import get_ws_url
 
 from cdpify import CdpConnection
 from cdpify.domains import network

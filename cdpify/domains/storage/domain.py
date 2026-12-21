@@ -9,7 +9,7 @@ from typing import Any
 from cdpify.codec import _encode_value, decode_cdp
 from cdpify.domains import browser, network, page
 from cdpify.executor import CommandExecutor
-from cdpify.shared.decorators import deprecated
+from cdpify.protocol.decorators import deprecated
 
 from .commands import (
     ClearTrustTokensResult,

@@ -1,5 +1,7 @@
 import asyncio
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import ClassVar
 from unittest.mock import AsyncMock
@@ -164,7 +166,7 @@ async def test_overlapping_connects_open_only_one_socket(
 
     async def hold_handshake(socket: ServerConnection, request: Request) -> None:
         handshake_started.set()
-        await finish_handshake.wait()
+        await asyncio.wait_for(finish_handshake.wait(), timeout=5.0)
 
     async def hold_connection(socket: ServerConnection) -> None:
         sockets.append(socket)
@@ -182,12 +184,10 @@ async def test_overlapping_connects_open_only_one_socket(
             await connection.connect()
 
         first = asyncio.create_task(connection.connect())
-        try:
-            await asyncio.wait_for(handshake_started.wait(), timeout=5.0)
-            second = asyncio.create_task(connect_again())
-            await asyncio.wait_for(second_started.wait(), timeout=5.0)
-        finally:
-            finish_handshake.set()
+        await asyncio.wait_for(handshake_started.wait(), timeout=5.0)
+        second = asyncio.create_task(connect_again())
+        await asyncio.wait_for(second_started.wait(), timeout=5.0)
+        finish_handshake.set()
 
         first_result, second_result = await asyncio.gather(
             first, second, return_exceptions=True
@@ -247,15 +247,11 @@ async def test_disconnect_waits_for_shared_cleanup(
 ) -> None:
     socket = _ClosingWebSocket()
     client, events = await _connect_to(socket, monkeypatch, browser_closes)
-    first, second = await _start_two_disconnects(client, socket)
-
-    try:
+    async with _two_disconnects(client, socket) as (first, second):
         assert not first.done()
         assert not second.done()
         with pytest.raises(CdpConnectionError):
             await client.execute("Runtime.evaluate", timeout_seconds=0.01)
-    finally:
-        await _finish_close(socket, first, second)
 
     await asyncio.wait_for(second, timeout=1.0)
     assert not client.is_connected
@@ -272,15 +268,11 @@ async def test_cancelling_one_disconnect_waiter_leaves_shared_cleanup_running(
 ) -> None:
     socket = _ClosingWebSocket()
     client, events = await _connect_to(socket, monkeypatch, browser_closes)
-    first, second = await _start_two_disconnects(client, socket)
-
-    try:
+    async with _two_disconnects(client, socket) as (first, second):
         first.cancel()
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(first, timeout=1.0)
         assert not second.done()
-    finally:
-        await _finish_close(socket, first, second)
 
     await asyncio.wait_for(second, timeout=1.0)
     assert not client.is_connected
@@ -303,20 +295,18 @@ async def _connect_to(
     return client, events
 
 
-async def _start_two_disconnects(
+@asynccontextmanager
+async def _two_disconnects(
     client: CdpConnection, socket: _ClosingWebSocket
-) -> tuple[asyncio.Task[None], asyncio.Task[None]]:
+) -> AsyncIterator[tuple[asyncio.Task[None], asyncio.Task[None]]]:
     first = asyncio.create_task(client.disconnect())
     await asyncio.wait_for(socket.closing.wait(), timeout=1.0)
     second = asyncio.create_task(client.disconnect())
     await asyncio.sleep(0)
-    return first, second
-
-
-async def _finish_close(
-    socket: _ClosingWebSocket, first: asyncio.Task[None], second: asyncio.Task[None]
-) -> None:
-    socket.finish_close.set()
-    await asyncio.wait_for(
-        asyncio.gather(first, second, return_exceptions=True), timeout=5.0
-    )
+    try:
+        yield first, second
+    finally:
+        socket.finish_close.set()
+        await asyncio.wait_for(
+            asyncio.gather(first, second, return_exceptions=True), timeout=5.0
+        )

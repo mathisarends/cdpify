@@ -1,6 +1,6 @@
 from cdpify.generator.rendering import render_template
 from cdpify.generator.schemas import Domain
-from cdpify.shared.naming import to_snake_case
+from cdpify.protocol.naming import to_snake_case
 
 from .constants import HEADER
 from .views import DomainView

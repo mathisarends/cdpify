@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cdpify.domains import dom, page
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 from cdpify.unset import UNSET, UnsetType
 
 type AXNodeId = str

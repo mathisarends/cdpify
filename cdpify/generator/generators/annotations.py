@@ -1,5 +1,5 @@
 from cdpify.generator.schemas import ArrayItems, Parameter
-from cdpify.shared.naming import to_snake_case
+from cdpify.protocol.naming import to_snake_case
 
 
 def resolve_type(param: Parameter) -> str:
@@ -44,6 +44,16 @@ def _create_array_type(items: ArrayItems | None) -> str:
     return f"list[{item_type}]"
 
 
+_BASIC_TYPE_MAPPING = {
+    "string": "str",
+    "integer": "int",
+    "number": "float",
+    "boolean": "bool",
+    "object": "dict[str, Any]",
+    "any": "Any",
+}
+
+
 def _get_array_item_type(items: ArrayItems) -> str:
     if items.ref is not None:
         if "." in items.ref:
@@ -55,13 +65,3 @@ def _get_array_item_type(items: ArrayItems) -> str:
         return _BASIC_TYPE_MAPPING.get(items.type, "Any")
 
     return "Any"
-
-
-_BASIC_TYPE_MAPPING = {
-    "string": "str",
-    "integer": "int",
-    "number": "float",
-    "boolean": "bool",
-    "object": "dict[str, Any]",
-    "any": "Any",
-}

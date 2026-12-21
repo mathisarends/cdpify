@@ -6,7 +6,7 @@
 
 from typing import TYPE_CHECKING
 
-from cdpify.shared.lazy import lazy_exports
+from cdpify.protocol.lazy import lazy_exports
 
 if TYPE_CHECKING:
     from .commands import AutofillCommand, SetAddressesParams, TriggerParams

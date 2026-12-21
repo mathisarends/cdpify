@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cdpify.domains import target
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 type RegistrationID = str
 

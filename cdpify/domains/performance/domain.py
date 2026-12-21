@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from cdpify.codec import decode_cdp
 from cdpify.executor import CommandExecutor
-from cdpify.shared.decorators import deprecated
+from cdpify.protocol.decorators import deprecated
 
 from .commands import (
     GetMetricsResult,

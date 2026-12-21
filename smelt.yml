@@ -1,5 +1,7 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.30.0/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.31.0/smelt.schema.json
 version: 4
+extends: [pkg:house_policy/base.yml]
+
 project:
   root_packages: [cdpify, examples, scripts]
   source_roots: ["."]
@@ -9,17 +11,19 @@ project:
     cdpify/domains/**: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
 
 architecture:
-  default_third_party: deny
   packages:
     events:
       match: cdpify.events
+      min_imports_to_bundle: 3
+      min_importers_to_export: 2
       public: ["."]
       symbols:
         ".":
-          # Only the subscription is part of the top-level cdpify API.
           cdpify: [EventSubscription]
     transports:
       match: cdpify.transports
+      min_imports_to_bundle: 3
+      min_importers_to_export: 2
       public: [".", websocket]
     domain-renderers:
       match: cdpify.generator.generators
@@ -32,7 +36,7 @@ architecture:
     examples:
       match: examples
       public_symbols:
-        - names: [_chrome.get_ws_url]
+        - names: [chrome.get_ws_url]
           reason: The example scripts import it by its script-local module name.
   importers:
     jinja2:
@@ -58,31 +62,29 @@ architecture:
       websocket:
         add_entries: [cdpify.transports]
         imports: [websockets]
-  import_graph:
-    # Excluded generated imports resolve to their nearest analyzed package.
-    # Check cycles between layers at that level of resolution.
-    cycles: [layers]
-    type_checking_cycles: ignore
   layers:
     client:
       modules: [cdpify]
-      may_depend_on: [runtime, websocket, shared]
+      may_depend_on: [runtime, websocket, protocol]
     runtime:
       modules: [cdpify.codec, cdpify.error, cdpify.events, cdpify.event_queue, cdpify.executor, cdpify.transport, cdpify.unset]
-      may_depend_on: [shared]
+      may_depend_on: [protocol]
     websocket:
       modules: [cdpify.transports]
-      may_depend_on: [runtime, shared]
+      may_depend_on: [runtime, protocol]
       third_party: {allow: [websockets, orjson]}
-    shared:
-      modules: [cdpify.shared]
+    protocol:
+      modules: [cdpify.protocol]
       may_depend_on: []
     generator:
       modules: [cdpify.generator]
-      may_depend_on: [renderers, schema, shared]
+      may_depend_on: [renderers, schema, generation-errors, protocol]
     renderers:
       modules: [cdpify.generator.generators]
-      may_depend_on: [templates, schema, shared]
+      may_depend_on: [templates, schema, generation-errors, protocol]
+    generation-errors:
+      modules: [cdpify.generator.errors]
+      may_depend_on: []
     templates:
       modules: [cdpify.generator.rendering]
       may_depend_on: []
@@ -94,184 +96,58 @@ architecture:
     tooling:
       modules: [examples, scripts.typecheck_api]
       may_depend_on: [client, runtime]
-      # The example scripts import their sibling _chrome module by its script-local name.
-      third_party: {allow: [_chrome]}
+      third_party: {allow: [chrome]}
     generation-check:
       modules: [scripts]
       may_depend_on: [generator, schema]
 
+tests:
+  layout: mirror
+  mirror_suffixes: true
+  mirror_exclude:
+    - tests/domains/**
+    - tests/integration/**
+    - tests/test_dependency_boundaries.py
+    - tests/generator/generators/test_generated_syntax.py
+    - tests/generator/generators/test_spec_docs.py
+
 style:
-  comments: forbid
-  docstrings: interfaces
-  module_docstrings: forbid
-  imports: {style: relative, max_relative_level: 1}
-  file_naming: {yaml_extension: yml}
-  future_annotations: when-needed
-  type_dispatch: {style: match}
-  forbidden_names: [common, helpers, misc, utils]
-  dataclass_options: [frozen, slots]
-  reexports: all
-  str_enum_values: explicit
-  module_logger_name: logger
+  errors: {base: cdpify.error.CdpError}
 
 docs:
+  markdown: ["**/*.md"]
   budgets:
-    # cdpify has no written guides. A limit of zero words rejects every new one.
-    # The README, examples and docstrings from the CDP spec cover usage.
-    docs/**: 0
-    "**/*.md": 0
-
-rules:
-  architecture/uncovered-source: error
-  architecture/unclassified-module: error
-  architecture/forbidden-layer-dependency: error
-  architecture/shared-imports-feature: error
-  architecture/import-cycle: error
-
-  api/deep-reexport: error
-  api/foreign-reexport: error
-  api/forbidden-module-import: error
-  api/misplaced-dunder-all: error
-  api/missing-required-module: error
-  api/prefer-facade-import: error
-  api/reexport-convention: error
-  api/reexport-only-module: error
-
-  visibility/foreign-private-access: error
-  visibility/prefer-private-symbol: error
-  visibility/redundant-private-delegate: error
-
-  layout/callee-before-caller: error
-  layout/definition-order: error
-  layout/file-name-convention: error
-  layout/forbidden-comment: error
-  layout/forbidden-docstring: error
-  layout/import-style-convention: error
-  layout/misplaced-module-logger: error
-  layout/misplaced-private-constant: error
-  layout/misplaced-static-helper: error
-  layout/missing-interface-docstring: error
-  layout/module-docstring-convention: error
-  layout/module-logger-name-convention: error
-  layout/module-name-convention: error
-  layout/redundant-comment: error
-  layout/redundant-module-name: error
-
-  complexity/duplicate-function: error
-  complexity/duplicate-parameter-group: error
-  complexity/excess-attribute-depth: error
-  complexity/excess-boolean-nesting: error
-  complexity/excess-boolean-terms: error
-  complexity/excess-comprehension-steps: {severity: error, max: 1}
-  complexity/excess-constructor-decisions: error
-  complexity/excess-constructor-parameters: error
-  complexity/excess-module-imports: {severity: error, max: 10}
-  complexity/excess-positional-parameters: {severity: error, max: 3}
-  complexity/excess-private-definitions: {severity: error, max: 12}
-  complexity/forbidden-generator-unpacking: error
-  complexity/forbidden-nested-conditional: error
-  complexity/inline-call-argument: error
-  complexity/inline-constructor-receiver: error
-  complexity/repeated-numeric-factor: error
-  complexity/unused-definition: error
-
-  idioms/bundled-instance-assignment: error
-  idioms/conditional-dict-unpacking: error
-  idioms/duplicate-narrowing-assert: error
-  idioms/fallback-on-falsy-value: error
-  idioms/inline-dict-lookup: error
-  idioms/loop-invariant-collection: error
-  idioms/prefer-callable-instance: error
-  idioms/prefer-explicit-else: error
-  idioms/prefer-match-type-dispatch: error
-  idioms/redundant-getattr: error
-  idioms/redundant-name-alias: error
-
-  typing/deprecated-async-contextmanager-return: error
-  typing/duplicate-literal-type: error
-  typing/implicit-keyword-contract: error
-  typing/literal-duplicates-enum: error
-  typing/prefer-inline-type-parameters: error
-  typing/prefer-named-mapping-key: error
-  typing/prefer-narrow-string-parameter: error
-  typing/prefer-unquoted-annotations: error
-  typing/redundant-future-annotations: error
-  typing/untyped-dict-field: error
-  typing/untyped-dict-return: error
-
-  modeling/anonymous-dict-return: error
-  modeling/anonymous-tuple-record: error
-  modeling/dataclass-field-mutation: error
-  modeling/duplicate-class-name: error
-  modeling/excess-literal-key-lookups: error
-  modeling/forbidden-class-affix: error
-  modeling/implicit-duration-unit: error
-  modeling/missing-dataclass-option: error
-  modeling/mutable-field-in-frozen-dataclass: error
-  modeling/parallel-mapping-fields: error
-  modeling/parallel-record-fields: error
-  modeling/prefer-error-name: error
-  modeling/prefer-str-enum-alias: error
-  modeling/prefer-str-enum-discriminator: error
-  modeling/prefer-str-enum-dispatch: error
-  modeling/redundant-str-enum-value: error
-  modeling/str-enum-value-convention: error
-
-  tests/bundled-exception-cases: error
-  tests/duplicate-test-double: error
-  tests/echoed-expectation: error
-  tests/elapsed-time-assertion: error
-  tests/excess-patches: {severity: error, max: 2}
-  tests/fixture-shadowing: error
-  tests/independent-case-loop: {severity: error, exception_loops: true}
-  tests/inline-cleanup: {severity: error, repeated_cleanup: {}}
-  tests/missing-await-assertion: error
-  tests/missing-case-id: {severity: error, max_string_length: 100}
-  tests/missing-mock-spec: error
-  tests/missing-outcome-check: error
-  tests/missing-skip-reason: error
-  tests/nondeterministic-data: error
-  tests/opaque-assertion: error
-  tests/parameter-dependent-branch: {severity: error, expected_values: true}
-  tests/private-access: error
-  tests/real-time-wait: error
-  tests/redundant-parametrization: error
-  tests/string-patch-target: error
-  tests/stubbed-subject: error
-  tests/unbounded-wait: {severity: error, polling_loops: true}
-  tests/vacuous-assertion: error
-
-  docs/excess-document-words: error
-
-  meta/missing-tool-suppression-reason: error
-  meta/unused-allowance: error
-  meta/unused-suppression: error
-  meta/missing-suppression-reason: error
-  meta/missing-rule-policy: error
+    README.md: 800
+    .agents/skills/smelt/SKILL.md: 150
 
 overrides:
   generator:
-    # The runtime package does not depend on Pydantic.
     match: cdpify.generator
-    rules:
-      pydantic/forbidden-settings-default: error
-      pydantic/prefer-model: error
-      pydantic/prefer-secret-type: error
+    style:
+      errors: {base: cdpify.generator.errors.GenerationError}
+
+rules:
+  api/excess-package-import-paths: error
+  api/missing-facade-export: error
+  modeling/prefer-domain-exception: error
+  layout/duplicate-module-prefix: error
+  layout/excess-module-name-parts: error
+  docs/missing-document-budget: error
+  docs/excess-paragraph-words: {severity: error, max: 50}
 
 ignore:
-  - rule: docs/excess-document-words
-    paths: [README.md]
-    reason: PyPI and GitHub show it as the project page.
-  - rule: docs/excess-document-words
+  - rule: docs/missing-document-budget
     paths: [CHANGELOG.md]
-    reason: Release notes tell users what changes when they upgrade.
-  - rule: docs/excess-document-words
-    paths: [".agents/skills/smelt/**"]
-    reason: smelt skill install writes these files.
+    reason: Release notes grow with every release.
+  - rule: architecture/import-cycle
+    paths: [cdpify/__init__.py]
+    reason: Smelt resolves the excluded cdpify.domains to cdpify; generated code never imports cdpify.
+  - rule: pydantic/prefer-model
+    modules: [cdpify.transports.endpoint, cdpify.transports.messages]
+    reason: Smelt bug, fix pending.
   - rule: layout/file-name-convention
     paths: [.pre-commit-config.yaml]
     reason: pre-commit only looks for this exact filename.
   - rule: typing/untyped-dict-field
     modules: [cdpify.transports.messages]
     reason: Every CDP method and event defines the keys of its own params and result.
-

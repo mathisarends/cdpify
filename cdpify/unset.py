@@ -3,8 +3,9 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal
 
-_JSON_UNENCODABLE_VALUE = Ellipsis
 _VALUE_IN_EARLIER_PICKLES = 0
+
+_JSON_UNENCODABLE_VALUE = Ellipsis
 
 
 class UnsetType(Enum):

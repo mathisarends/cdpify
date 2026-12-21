@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from enum import Enum
 from http import HTTPStatus
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, sentinel
 from uuid import UUID
 
@@ -761,7 +762,7 @@ async def test_reconnect_resets_buffer_without_migrating_old_readers(
 
 @pytest.mark.asyncio
 async def test_disconnect_during_send_handles_error_without_future_leak(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, loop_errors: list[dict[str, Any]]
 ) -> None:
     class SendingSocket(_FakeWebSocket):
         def __init__(self) -> None:
@@ -777,24 +778,17 @@ async def test_disconnect_during_send_handles_error_without_future_leak(
         async def close(self) -> None:
             self.finished.set()
 
-    loop = asyncio.get_running_loop()
-    previous_handler = loop.get_exception_handler()
-    errors = []
-    loop.set_exception_handler(lambda loop, context: errors.append(context))
     transport = WebSocketTransport("ws://example")
     socket = SendingSocket()
     monkeypatch.setattr(websocket_module, "connect", AsyncMock(return_value=socket))
     await transport.connect()
     command = asyncio.create_task(transport.execute("Runtime.evaluate"))
-    try:
-        await asyncio.wait_for(socket.sending.wait(), timeout=1.0)
-        await transport.disconnect()
-        with pytest.raises(CdpConnectionError):
-            await asyncio.wait_for(command, timeout=1.0)
-        del command
-        gc.collect()
-        await asyncio.sleep(0)
-        assert not transport.is_connected
-        assert errors == []
-    finally:
-        loop.set_exception_handler(previous_handler)
+    await asyncio.wait_for(socket.sending.wait(), timeout=1.0)
+    await transport.disconnect()
+    with pytest.raises(CdpConnectionError):
+        await asyncio.wait_for(command, timeout=1.0)
+    del command
+    gc.collect()
+    await asyncio.sleep(0)
+    assert not transport.is_connected
+    assert loop_errors == []

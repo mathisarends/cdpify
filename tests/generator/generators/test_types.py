@@ -38,7 +38,7 @@ def test_generates_header_and_dataclass_imports(simple_domain: Domain) -> None:
     assert "auto-generated" in output
     assert "from __future__ import annotations" in output
     assert "from dataclasses import dataclass\n" in output
-    assert "cdpify.shared.models" not in output
+    assert "cdpify.protocol.models" not in output
 
 
 def test_renders_alias_for_primitive_type(simple_domain: Domain) -> None:
@@ -69,7 +69,7 @@ def test_array_alias_keeps_item_type() -> None:
 
 def test_renders_named_enum_as_str_enum(simple_domain: Domain) -> None:
     output = types.generate(simple_domain)
-    assert "from cdpify.shared.enums import CDPStrEnum" in output
+    assert "from cdpify.protocol.enums import CDPStrEnum" in output
     assert "class Color(CDPStrEnum):" in output
     assert 'RED = "red"' in output
     assert 'GREEN = "green"' in output

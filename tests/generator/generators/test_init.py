@@ -1,5 +1,6 @@
 import pytest
 
+from cdpify.generator.errors import GenerationError
 from cdpify.generator.generators import init
 from cdpify.generator.schemas import Domain, Event, TypeDefinition
 
@@ -142,5 +143,7 @@ def test_event_suffix_collision_is_reported() -> None:
     domain = Domain(
         domain="Page", events=[Event(name="lifecycle"), Event(name="lifecycleEvent")]
     )
-    with pytest.raises(ValueError, match="Duplicate exports in Page: LifecycleEvent"):
+    with pytest.raises(
+        GenerationError, match="Duplicate exports in Page: LifecycleEvent"
+    ):
         init.generate(domain)

@@ -9,7 +9,7 @@ from typing import Any, Literal
 from cdpify.codec import _encode_value, decode_cdp
 from cdpify.domains import target
 from cdpify.executor import CommandExecutor
-from cdpify.shared.decorators import deprecated
+from cdpify.protocol.decorators import deprecated
 
 from .commands import (
     BrowserCommand,

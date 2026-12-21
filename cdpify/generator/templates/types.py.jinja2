@@ -13,7 +13,7 @@ from cdpify.unset import UNSET, UnsetType
 {% endif %}
 {% if has_enums %}
 
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 {% endif %}
 {% if cross_domain_modules %}
 {{ cross_domain_modules | map("prefix_domain_import") | join("\n") }}

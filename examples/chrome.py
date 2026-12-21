@@ -12,6 +12,14 @@ _DEBUG_PORT_POLL_SECONDS = 0.2
 _PROFILE_DIR = Path(tempfile.gettempdir()) / "cdpify-chrome-profile"
 
 
+_CHROME_CANDIDATES = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    "google-chrome",
+    "chromium",
+]
+
+
 def get_ws_url(start_url: str = "about:blank") -> str:
     _ensure_chrome_running(start_url=start_url)
 
@@ -19,17 +27,9 @@ def get_ws_url(start_url: str = "about:blank") -> str:
         pages = json.load(response)
 
     if not pages:
-        raise RuntimeError("No pages found even though Chrome is running.")
+        raise SystemExit("No pages found even though Chrome is running.")
 
     return pages[0]["webSocketDebuggerUrl"]
-
-
-_CHROME_CANDIDATES = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    "google-chrome",
-    "chromium",
-]
 
 
 def _ensure_chrome_running(
@@ -60,15 +60,15 @@ def _ensure_chrome_running(
             return
         time.sleep(_DEBUG_PORT_POLL_SECONDS)
 
-    raise RuntimeError(f"Chrome did not open the debug port within {timeout_seconds}s")
+    raise SystemExit(f"Chrome did not open the debug port within {timeout_seconds}s")
 
 
 def _find_chrome() -> str:
     for candidate in _CHROME_CANDIDATES:
         if Path(candidate).exists() or shutil.which(candidate):
             return candidate
-    raise RuntimeError(
-        "Chrome executable not found. Set _CHROME_CANDIDATES in _chrome.py."
+    raise SystemExit(
+        "Chrome executable not found. Set _CHROME_CANDIDATES in chrome.py."
     )
 
 

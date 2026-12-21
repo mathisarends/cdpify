@@ -8,7 +8,7 @@ def test_renders_header_and_imports(simple_domain: Domain) -> None:
     assert "auto-generated" in output
     assert "from dataclasses import dataclass, field" in output
     assert "from enum import StrEnum" in output
-    assert "cdpify.shared.models" not in output
+    assert "cdpify.protocol.models" not in output
 
 
 def test_renders_command_enum(simple_domain: Domain) -> None:

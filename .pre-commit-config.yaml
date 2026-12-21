@@ -26,4 +26,4 @@ repos:
     hooks:
       - id: pyupgrade
         args: [--py39-plus]
-        exclude: ^cdpify/cdp/
+        exclude: ^cdpify/domains/

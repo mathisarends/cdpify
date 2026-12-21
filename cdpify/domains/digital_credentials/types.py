@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 
 class VirtualWalletAction(CDPStrEnum):

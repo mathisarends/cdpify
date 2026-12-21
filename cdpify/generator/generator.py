@@ -1,7 +1,7 @@
 import shutil
 from pathlib import Path
 
-from cdpify.shared.naming import to_snake_case
+from cdpify.protocol.naming import to_snake_case
 
 from .formatting import format_python_tree
 from .generators import (
