@@ -14,7 +14,7 @@ def test_renders_event_models(simple_domain: Domain) -> None:
     output = events.generate(simple_domain)
 
     assert "@dataclass(kw_only=True, slots=True)" in output
-    assert "cdpify.shared.models" not in output
+    assert "cdpify.protocol.models" not in output
     assert "class NodeAddedEvent:" in output
     assert 'node_id: NodeId = field(metadata={"cdp_name": "nodeId"})' in output
     assert (

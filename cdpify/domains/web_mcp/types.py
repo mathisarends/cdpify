@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cdpify.domains import dom, page, runtime
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 
 @dataclass(kw_only=True, slots=True)

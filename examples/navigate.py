@@ -1,6 +1,6 @@
 import asyncio
 
-from _chrome import get_ws_url
+from chrome import get_ws_url
 
 from cdpify import CdpConnection
 

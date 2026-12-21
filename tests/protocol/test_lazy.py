@@ -6,7 +6,7 @@ from typing import get_type_hints
 
 import pytest
 
-from cdpify.shared.lazy import lazy_exports
+from cdpify.protocol.lazy import lazy_exports
 
 _PROJECT_ROOT = Path(__file__).parents[1]
 
@@ -78,22 +78,21 @@ def test_lazy_names_resolve_through_public_package_paths() -> None:
     assert AnimationType is Animation
 
 
-def test_lazy_exports_caches_value_and_lists_names() -> None:
+def test_lazy_exports_caches_value_and_lists_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     package = types.ModuleType("fake_lazy_package")
-    sys.modules[package.__name__] = package
+    monkeypatch.setitem(sys.modules, package.__name__, package)
     submodule = types.ModuleType("fake_lazy_package.values")
     submodule.Value = object()
-    sys.modules[submodule.__name__] = submodule
-    try:
-        getattr_hook, dir_hook = lazy_exports(
-            package.__name__, {"Exported": (".values", "Value")}
-        )
+    monkeypatch.setitem(sys.modules, submodule.__name__, submodule)
 
-        assert getattr_hook("Exported") is submodule.Value
-        assert package.__dict__["Exported"] is submodule.Value
-        assert "Exported" in dir_hook()
-        with pytest.raises(AttributeError, match="Missing"):
-            getattr_hook("Missing")
-    finally:
-        del sys.modules[package.__name__]
-        del sys.modules[submodule.__name__]
+    getattr_hook, dir_hook = lazy_exports(
+        package.__name__, {"Exported": (".values", "Value")}
+    )
+
+    assert getattr_hook("Exported") is submodule.Value
+    assert package.__dict__["Exported"] is submodule.Value
+    assert "Exported" in dir_hook()
+    with pytest.raises(AttributeError, match="Missing"):
+        getattr_hook("Missing")

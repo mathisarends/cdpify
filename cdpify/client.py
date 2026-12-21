@@ -7,7 +7,12 @@ from functools import partial
 from typing import Any, Literal, Self
 
 from .domains import DomainAccessors
-from .error import CdpConnectionError, CdpError
+from .error import (
+    CdpArgumentError,
+    CdpConnectionError,
+    CdpError,
+    CdpMissingExtraError,
+)
 from .event_queue import OverflowPolicy
 from .events import EventRouter, EventSubscription, SessionState
 from .executor import BoundCommandExecutor
@@ -363,16 +368,16 @@ def _resolve_transport(
 ) -> Transport:
     if transport is not None:
         if url is not None:
-            raise TypeError("Pass either url or transport, not both")
+            raise CdpArgumentError("Pass either url or transport, not both")
         return transport
     if url is None:
-        raise TypeError("CdpConnection requires either url or transport")
+        raise CdpArgumentError("CdpConnection requires either url or transport")
 
     try:
         from .transports.websocket import WebSocketTransport
     except ModuleNotFoundError as error:
         if error.name == "websockets":
-            raise RuntimeError(
+            raise CdpMissingExtraError(
                 "The default WebSocket transport requires cdpify[websocket]"
             ) from error
         raise

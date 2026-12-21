@@ -4,6 +4,11 @@ from urllib.request import urlopen
 
 from .schemas import CDPSpecs, ProtocolSpec
 
+_BASE_URL = (
+    "https://raw.githubusercontent.com/"
+    "ChromeDevTools/devtools-protocol/refs/heads/master/json"
+)
+
 
 def download_specs(destination: Path) -> CDPSpecs:
     destination.mkdir(parents=True, exist_ok=True)
@@ -12,12 +17,6 @@ def download_specs(destination: Path) -> CDPSpecs:
         browser=_fetch("browser_protocol.json", destination),
         js=_fetch("js_protocol.json", destination),
     )
-
-
-_BASE_URL = (
-    "https://raw.githubusercontent.com/"
-    "ChromeDevTools/devtools-protocol/refs/heads/master/json"
-)
 
 
 def _fetch(filename: str, destination: Path) -> ProtocolSpec:

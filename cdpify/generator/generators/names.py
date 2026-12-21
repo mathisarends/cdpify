@@ -3,7 +3,8 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 
-from cdpify.shared.naming import to_snake_case
+from cdpify.generator.errors import GenerationError
+from cdpify.protocol.naming import to_snake_case
 
 
 def event_class_name(name: str) -> str:
@@ -20,7 +21,7 @@ def to_pascal_case(name: str) -> str:
 def require_unique_names(names: Iterable[str], scope: str) -> None:
     duplicates = sorted(name for name, count in Counter(names).items() if count > 1)
     if duplicates:
-        raise ValueError(f"Duplicate {scope}: {', '.join(duplicates)}")
+        raise GenerationError(f"Duplicate {scope}: {', '.join(duplicates)}")
 
 
 def to_identifier(name: str) -> str:

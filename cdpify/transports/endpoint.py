@@ -15,6 +15,9 @@ class ConnectionOptions(TypedDict, total=False):
     happy_eyeballs_delay: float
 
 
+_RFC_8305_CONNECTION_ATTEMPT_DELAY_SECONDS = 0.25
+
+
 def parse_endpoint(url: str) -> WebSocketURI:
     try:
         return parse_uri(url)
@@ -39,9 +42,6 @@ def redact_url(url: str) -> str:
     if ":" in host:
         host = f"[{host}]"
     return f"{parts.scheme}://{host}{port}"
-
-
-_RFC_8305_CONNECTION_ATTEMPT_DELAY_SECONDS = 0.25
 
 
 def connection_options(

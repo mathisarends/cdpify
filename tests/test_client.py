@@ -279,32 +279,27 @@ async def test_concurrent_disconnects_share_one_failing_cleanup() -> None:
 
 
 @pytest.mark.asyncio
-async def test_failed_cleanup_after_sole_waiter_cancels() -> None:
+async def test_failed_cleanup_after_sole_waiter_cancels(
+    loop_errors: list[dict[str, Any]],
+) -> None:
     transport = _FailingTransport(stays_open=False)
     connection = CdpConnection(transport=transport)
-    loop = asyncio.get_running_loop()
-    previous = loop.get_exception_handler()
-    errors = []
-    loop.set_exception_handler(lambda loop, context: errors.append(context))
-    try:
-        async with asyncio.timeout(5):
-            await connection.connect()
-            waiter = asyncio.create_task(connection.disconnect())
-            await transport.closing.wait()
-            waiter.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await waiter
-            transport.finish_close.set()
-            await asyncio.sleep(0)
-            await connection.connect()
-            await connection.disconnect()
-        del waiter
+    async with asyncio.timeout(5):
+        await connection.connect()
+        waiter = asyncio.create_task(connection.disconnect())
+        await transport.closing.wait()
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter
+        transport.finish_close.set()
         await asyncio.sleep(0)
-        gc.collect()
-        assert transport.disconnects == 2
-        assert errors == []
-    finally:
-        loop.set_exception_handler(previous)
+        await connection.connect()
+        await connection.disconnect()
+    del waiter
+    await asyncio.sleep(0)
+    gc.collect()
+    assert transport.disconnects == 2
+    assert loop_errors == []
 
 
 @pytest.mark.asyncio

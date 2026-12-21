@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from cdpify.domains import browser, page
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 type TargetID = str
 

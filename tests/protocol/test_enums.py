@@ -7,7 +7,7 @@ from enum import StrEnum
 import pytest
 
 from cdpify import decode_cdp, encode_cdp
-from cdpify.shared.enums import CDPStrEnum
+from cdpify.protocol.enums import CDPStrEnum
 
 
 class _Reason(CDPStrEnum):

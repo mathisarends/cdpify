@@ -7,7 +7,7 @@ import pytest
 from cdpify import UNSET, CdpDecodeError, UnsetType, decode_cdp, encode_cdp
 from cdpify import decode_cdp as public_decode_cdp
 from cdpify import encode_cdp as public_encode_cdp
-from cdpify.shared import type_hints
+from cdpify.protocol import type_hints
 
 
 @dataclass

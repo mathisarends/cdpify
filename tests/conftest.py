@@ -1,4 +1,9 @@
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
+
 import pytest
+import pytest_asyncio
 
 from cdpify.generator.schemas import (
     Command,
@@ -104,3 +109,13 @@ def sample_protocol_spec(simple_domain: Domain) -> ProtocolSpec:
         version=ProtocolVersion(major="1", minor="3"),
         domains=[simple_domain],
     )
+
+
+@pytest_asyncio.fixture
+async def loop_errors() -> AsyncIterator[list[dict[str, Any]]]:
+    loop = asyncio.get_running_loop()
+    previous = loop.get_exception_handler()
+    errors: list[dict[str, Any]] = []
+    loop.set_exception_handler(lambda loop, context: errors.append(context))
+    yield errors
+    loop.set_exception_handler(previous)

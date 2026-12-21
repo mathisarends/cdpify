@@ -136,7 +136,8 @@ def test_default_transport_has_actionable_optional_dependency_error() -> None:
 
     assert result.returncode == 1
     assert result.stderr.rstrip().endswith(
-        "RuntimeError: The default WebSocket transport requires cdpify[websocket]"
+        "cdpify.error.CdpMissingExtraError: "
+        "The default WebSocket transport requires cdpify[websocket]"
     )
 
 

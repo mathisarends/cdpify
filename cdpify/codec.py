@@ -7,8 +7,8 @@ from functools import cache
 from types import MappingProxyType, UnionType
 from typing import Any, TypeAliasType, Union, get_args, get_origin
 
-from .error import CdpDecodeError
-from .shared.type_hints import is_any, is_dataclass_type, resolve_fields
+from .error import CdpArgumentError, CdpDecodeError, CdpEncodeError
+from .protocol.type_hints import is_any, is_dataclass_type, resolve_fields
 from .unset import UNSET
 
 logger = logging.getLogger(__name__)
@@ -105,7 +105,7 @@ def _decode_model[T](model_type: type[T], data: Mapping[str, Any]) -> T:
 @cache
 def _compile_model(model_type: type) -> _ModelPlan:
     if not is_dataclass(model_type):
-        raise TypeError(f"Expected a dataclass type, got {model_type!r}")
+        raise CdpArgumentError(f"Expected a dataclass type, got {model_type!r}")
 
     field_plans = tuple(
         _plan_field(resolved.field, resolved.annotation)
@@ -143,15 +143,16 @@ def _plan_field(model_field: Field[Any], annotation: Any) -> _FieldPlan:
 
 def _encode_value(value: Any) -> Any:
     if value is UNSET:
-        raise TypeError("UNSET is only valid for omitted fields")
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    if is_dataclass(value) and not isinstance(value, type):
-        return encode_cdp(value)
-    if isinstance(value, (list, tuple)):
-        return [_encode_value(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _encode_value(item) for key, item in value.items()}
+        raise CdpEncodeError("UNSET is only valid for omitted fields")
+    match value:
+        case None | str() | int() | float() | bool():
+            return value
+        case object() if is_dataclass(value) and not isinstance(value, type):
+            return encode_cdp(value)
+        case list() | tuple():
+            return [_encode_value(item) for item in value]
+        case dict():
+            return {key: _encode_value(item) for key, item in value.items()}
     return value
 
 

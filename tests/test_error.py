@@ -1,23 +1,25 @@
 import copy
-import inspect
 import pickle
 from collections.abc import Callable
 
 import pytest
 
 from cdpify import (
+    CdpArgumentError,
     CdpCommandError,
     CdpConnectionError,
     CdpDecodeError,
+    CdpEncodeError,
     CdpError,
+    CdpEventConsumerError,
     CdpEventOverflowError,
+    CdpMissingExtraError,
     CdpSessionClosedError,
     CdpStreamClosedError,
     CdpTimeoutError,
     error,
 )
 from cdpify.domains.network import Response
-from cdpify.shared.decorators import deprecated
 
 
 def test_command_error_from_empty_response_uses_defaults() -> None:
@@ -40,12 +42,30 @@ def test_command_error_includes_data_in_message() -> None:
     )
 
 
-def test_timeout_error_is_builtin_timeout_error() -> None:
-    assert issubclass(CdpTimeoutError, TimeoutError)
+@pytest.mark.parametrize(
+    ("error_class", "builtin"),
+    [
+        (CdpTimeoutError, TimeoutError),
+        (CdpArgumentError, TypeError),
+        (CdpArgumentError, ValueError),
+        (CdpEncodeError, TypeError),
+        (CdpMissingExtraError, ImportError),
+        (CdpEventConsumerError, RuntimeError),
+    ],
+    ids=lambda value: value.__name__,
+)
+def test_errors_keep_their_builtin_base(
+    error_class: type[CdpError], builtin: type[Exception]
+) -> None:
+    assert issubclass(error_class, builtin)
 
 
 _ERRORS = [
     CdpError("failed"),
+    CdpArgumentError("session_id must not be empty"),
+    CdpEncodeError("UNSET is only valid for omitted fields"),
+    CdpMissingExtraError("The default WebSocket transport requires cdpify[websocket]"),
+    CdpEventConsumerError("Events are being delivered to the event handler"),
     CdpConnectionError("Not connected"),
     CdpSessionClosedError("S1"),
     CdpCommandError("Page.navigate", -32000, "Cannot navigate", {"reason": "x"}),
@@ -85,34 +105,3 @@ def test_errors_survive_copying_and_pickling(
     assert str(result) == str(case)
     assert result.args == case.args
     assert vars(result) == {**vars(case), "__notes__": ["while loading the page"]}
-
-
-def test_deprecated_function_warns_at_call_site() -> None:
-    @deprecated("old_fn is deprecated")
-    def old_fn(value: int) -> int:
-        return value + 1
-
-    with pytest.deprecated_call(match="old_fn is deprecated") as record:
-        result = old_fn(1)
-
-    assert result == 2
-    assert record[0].filename == __file__
-    assert old_fn.__deprecated__ == "old_fn is deprecated"
-
-
-@pytest.mark.asyncio
-async def test_deprecated_coroutine_function_stays_awaitable() -> None:
-    @deprecated("old_async_fn is deprecated")
-    async def old_async_fn(value: int) -> int:
-        return value + 2
-
-    assert inspect.iscoroutinefunction(old_async_fn)
-    with pytest.deprecated_call(match="old_async_fn is deprecated"):
-        result = await old_async_fn(1)
-
-    assert result == 3
-
-
-def test_deprecated_requires_a_message() -> None:
-    with pytest.raises(TypeError):
-        deprecated(lambda: None)  # type: ignore[arg-type] -- The message is missing.

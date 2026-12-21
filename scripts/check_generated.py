@@ -17,7 +17,7 @@ def _main() -> None:
     root = Path(__file__).resolve().parents[1]
     committed = (root / "cdpify/domains").resolve()
     if not committed.is_relative_to(root) or committed.name != "domains":
-        raise ValueError("Generated output must stay inside the repository")
+        raise SystemExit("Generated output must stay inside the repository")
     specs = CDPSpecs(
         browser=_read_spec(root / "specs/browser_protocol.json"),
         js=_read_spec(root / "specs/js_protocol.json"),

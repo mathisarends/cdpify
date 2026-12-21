@@ -11,7 +11,12 @@ from uuid import UUID
 import websockets
 from websockets.asyncio.client import ClientConnection, connect
 
-from cdpify.error import CdpCommandError, CdpConnectionError
+from cdpify.error import (
+    CdpCommandError,
+    CdpConnectionError,
+    CdpEncodeError,
+    CdpEventConsumerError,
+)
 from cdpify.event_queue import EventQueue, OverflowPolicy
 from cdpify.executor import with_command_timeout
 from cdpify.transport import EventHandler, TransportEvent
@@ -147,7 +152,9 @@ class WebSocketTransport:
 
     def events(self) -> AsyncIterator[TransportEvent]:
         if self._event_handler is not None:
-            raise RuntimeError("Events are being delivered to the event handler")
+            raise CdpEventConsumerError(
+                "Events are being delivered to the event handler"
+            )
         return _read_events(self._event_queue)
 
     async def _open_websocket(self) -> ClientConnection:
@@ -421,7 +428,7 @@ def _encode_message(message: CommandMessage) -> str | bytes:
 
 def _encode_orjson_type(value: object) -> object:
     if value is UNSET:
-        raise TypeError("UNSET is only valid for omitted fields")
+        raise CdpEncodeError("UNSET is only valid for omitted fields")
     match value:
         case Enum():
             return value.value
@@ -429,7 +436,9 @@ def _encode_orjson_type(value: object) -> object:
             return str(value)
         case date() | time():
             return value.isoformat()
-    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+    raise CdpEncodeError(
+        f"Object of type {type(value).__name__} is not JSON serializable"
+    )
 
 
 def _decode_message(raw: str | bytes) -> Any:

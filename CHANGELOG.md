@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+### Breaking changes
+
+- `cdpify.shared` is now `cdpify.protocol`. Update imports such as
+  `cdpify.shared.decorators.deprecated` to `cdpify.protocol.decorators.deprecated`.
+  The generated domains import from the new package.
+- cdpify raises its own errors instead of builtin exceptions. Each new class
+  derives from `CdpError` and from the builtin it replaces, except
+  `CdpMissingExtraError`:
+
+  | Raised for | Old error | New error |
+  | --- | --- | --- |
+  | Invalid arguments, such as `url` and `transport` together | `TypeError`, `ValueError` | `CdpArgumentError` |
+  | `UNSET` or an unsupported value in command parameters | `TypeError` | `CdpEncodeError` |
+  | The default transport without `cdpify[websocket]` | `RuntimeError` | `CdpMissingExtraError` (an `ImportError`) |
+  | `WebSocketTransport.events()` while an event handler is set | `RuntimeError` | `CdpEventConsumerError` |
+
+  Replace `except RuntimeError` for a missing extra with
+  `except CdpMissingExtraError` or `except ImportError`.
+- The generator raises `cdpify.generator.errors.GenerationError` instead of
+  `RuntimeError` when Ruff is missing or fails, and instead of `ValueError`
+  for duplicate names.
+
 ## [0.10.0] - 2026-12-20
 
 ### Breaking changes
@@ -89,7 +113,9 @@ Upgrading from 0.7.0? See the
 - Command parameters are encoded the same way with and without `orjson`.
   Strings with lone UTF-16 surrogates are sent unchanged, NaN and infinity
   raise `ValueError`, and dataclasses in raw `execute()` parameters raise
-  `TypeError`. With `orjson`, NaN used to become `null` and dataclasses were
+  `TypeError`.
+
+  With `orjson`, NaN used to become `null` and dataclasses were
   sent with their Python field names. Convert generated models with
   `encode_cdp()` ([#44](https://github.com/mathisarends/cdpify/issues/44)).
 
@@ -324,7 +350,9 @@ See the [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/doc
 - Named protocol enums are now `StrEnum` subclasses instead of `Literal`
   aliases. Use constants such as `ResourceType.FETCH` and
   `CookieOperation.SET_COOKIE` in typed code. `decode_cdp` returns enum members,
-  including in nested models and collections. Unknown strings from newer CDP
+  including in nested models and collections.
+
+  Unknown strings from newer CDP
   versions remain instances of the corresponding enum with their original
   `.value`; they are not added to its declared members. Inline enums remain
   `Literal` annotations.
@@ -372,8 +400,9 @@ See the [migration guide](https://github.com/mathisarends/cdpify/blob/v0.9.0/doc
   event classes. For custom dataclasses pass `event_name="Domain.event"`.
 - Calling a deprecated CDP command emits a `DeprecationWarning` instead of
   logging a warning on every call. Python's default filters show it once per
-  call site; use `warnings.filterwarnings` or `-W` to change that. The
-  decorator is now `warnings.deprecated` (PEP 702) on Python 3.13+, so IDEs and
+  call site; use `warnings.filterwarnings` or `-W` to change that.
+
+  The decorator is now `warnings.deprecated` (PEP 702) on Python 3.13+, so IDEs and
   type checkers mark deprecated commands. `cdpify.shared.decorators.deprecated`
   requires a message: `@deprecated("...")` instead of `@deprecated()`.
 

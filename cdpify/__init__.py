@@ -1,11 +1,15 @@
 from .client import CdpClient, CdpConnection, ReceivedEvent
 from .codec import decode_cdp, encode_cdp
 from .error import (
+    CdpArgumentError,
     CdpCommandError,
     CdpConnectionError,
     CdpDecodeError,
+    CdpEncodeError,
     CdpError,
+    CdpEventConsumerError,
     CdpEventOverflowError,
+    CdpMissingExtraError,
     CdpSessionClosedError,
     CdpStreamClosedError,
     CdpTimeoutError,
@@ -33,7 +37,11 @@ __all__ = [
     "CdpSessionClosedError",
     "CdpStreamClosedError",
     "CdpDecodeError",
+    "CdpEncodeError",
     "CdpEventOverflowError",
+    "CdpEventConsumerError",
+    "CdpArgumentError",
+    "CdpMissingExtraError",
     "OverflowPolicy",
     "UNSET",
     "UnsetType",
