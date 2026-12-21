@@ -414,9 +414,11 @@ class Browser:
         Args:
             window_id: Browser window id.
             width: The window contents width in DIP. Assumes current width if omitted.
-                Must be specified if 'height' is omitted.
+                Must be specified if 'height' is omitted. Must be between 1 and 131072,
+                and width * height must not exceed 268435456.
             height: The window contents height in DIP. Assumes current height if
-                omitted. Must be specified if 'width' is omitted.
+                omitted. Must be specified if 'width' is omitted. Must be between 1 and
+                131072, and width * height must not exceed 268435456.
         """
         _params: dict[str, Any] = {}
         _params["windowId"] = _encode_value(window_id)

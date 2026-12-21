@@ -33,6 +33,11 @@ class InspectNodeRequestedEvent:
     """
     Id of the node to inspect.
     """
+    modifiers: int | None = None
+    """
+    Bit field representing pressed modifier keys. Alt=1, Ctrl=2, Meta/Command=4,
+    Shift=8. Omitted when inspection is not triggered by an input event.
+    """
 
 
 @dataclass(kw_only=True, slots=True)

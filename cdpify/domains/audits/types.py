@@ -581,6 +581,7 @@ class GenericIssueErrorType(CDPStrEnum):
     RESPONSE_WAS_BLOCKED_BY_ORB = "ResponseWasBlockedByORB"
     NAVIGATION_ENTRY_MARKED_SKIPPABLE = "NavigationEntryMarkedSkippable"
     BACK_UI_NAVIGATION_WOULD_SKIP_AD = "BackUINavigationWouldSkipAd"
+    AD_SCRIPT_MAIN_FRAME_NAVIGATION = "AdScriptMainFrameNavigation"
     AUTOFILL_AND_MANUAL_TEXT_POLICY_CONTROLLED_FEATURES_INFO = (
         "AutofillAndManualTextPolicyControlledFeaturesInfo"
     )
@@ -598,6 +599,7 @@ class GenericIssueErrorType(CDPStrEnum):
     )
     FORM_MODEL_CONTEXT_PARAMETER_MISSING_NAME = "FormModelContextParameterMissingName"
     GEOLOCATION_PROMPT_WITHOUT_USER_GESTURE = "GeolocationPromptWithoutUserGesture"
+    INTEREST_FOR_ON_POPOVER_INVOKER = "InterestForOnPopoverInvoker"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -620,6 +622,9 @@ class GenericIssueDetails:
         default=None, metadata={"cdp_name": "violatingNodeAttribute"}
     )
     request: AffectedRequest | None = None
+    source_code_location: SourceCodeLocation | None = field(
+        default=None, metadata={"cdp_name": "sourceCodeLocation"}
+    )
 
 
 @dataclass(kw_only=True, slots=True)
@@ -999,32 +1004,6 @@ class PropertyRuleIssueDetails:
     """
 
 
-class UserReidentificationIssueType(CDPStrEnum):
-    BLOCKED_FRAME_NAVIGATION = "BlockedFrameNavigation"
-    BLOCKED_SUBRESOURCE = "BlockedSubresource"
-    NOISED_CANVAS_READBACK = "NoisedCanvasReadback"
-
-
-@dataclass(kw_only=True, slots=True)
-class UserReidentificationIssueDetails:
-    """
-    This issue warns about uses of APIs that may be considered misuse to re-identify
-    users.
-    """
-
-    type: UserReidentificationIssueType
-    request: AffectedRequest | None = None
-    """
-    Applies to BlockedFrameNavigation and BlockedSubresource issue types.
-    """
-    source_code_location: SourceCodeLocation | None = field(
-        default=None, metadata={"cdp_name": "sourceCodeLocation"}
-    )
-    """
-    Applies to NoisedCanvasReadback issue type.
-    """
-
-
 class PermissionElementIssueType(CDPStrEnum):
     INVALID_TYPE = "InvalidType"
     FENCED_FRAME_DISALLOWED = "FencedFrameDisallowed"
@@ -1120,6 +1099,31 @@ class WebInstallIssueDetails:
 
     manifest_url: str | None = field(default=None, metadata={"cdp_name": "manifestUrl"})
     reason: WebInstallIssueReason
+
+
+class HapticsIssueReason(CDPStrEnum):
+    """
+    Why a Web Haptics request was rejected.
+    """
+
+    PERMISSIONS_POLICY_BLOCKED = "PermissionsPolicyBlocked"
+    USER_ACTIVATION_REQUIRED = "UserActivationRequired"
+
+
+@dataclass(kw_only=True, slots=True)
+class HapticsIssueDetails:
+    """
+    Reports why a web Haptics request was rejected.
+    """
+
+    reason: HapticsIssueReason
+    frame: AffectedFrame
+    source_code_location: SourceCodeLocation | None = field(
+        default=None, metadata={"cdp_name": "sourceCodeLocation"}
+    )
+    """
+    Supplied for renderer-side rejections.
+    """
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1244,6 +1248,8 @@ class BuiltInAIIssueReason(CDPStrEnum):
     LANGUAGE_PACK_LIMIT_EXCEEDED = "LanguagePackLimitExceeded"
     SERVICE_LIMIT_EXCEEDED = "ServiceLimitExceeded"
     INITIALIZATION_FAILED = "InitializationFailed"
+    DISABLED_BY_USER_SETTING = "DisabledByUserSetting"
+    MODEL_NOT_AVAILABLE = "ModelNotAvailable"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1315,7 +1321,6 @@ class InspectorIssueCode(CDPStrEnum):
     SRI_MESSAGE_SIGNATURE_ISSUE = "SRIMessageSignatureIssue"
     UNENCODED_DIGEST_ISSUE = "UnencodedDigestIssue"
     CONNECTION_ALLOWLIST_ISSUE = "ConnectionAllowlistIssue"
-    USER_REIDENTIFICATION_ISSUE = "UserReidentificationIssue"
     PERMISSION_ELEMENT_ISSUE = "PermissionElementIssue"
     PERFORMANCE_ISSUE = "PerformanceIssue"
     SELECTIVE_PERMISSIONS_INTERVENTION_ISSUE = "SelectivePermissionsInterventionIssue"
@@ -1327,6 +1332,7 @@ class InspectorIssueCode(CDPStrEnum):
     )
     WEB_MCP_TOOL_REJECTION_ISSUE = "WebMCPToolRejectionIssue"
     BUILT_IN_AI_ISSUE = "BuiltInAIIssue"
+    HAPTICS_ISSUE = "HapticsIssue"
 
 
 @dataclass(kw_only=True, slots=True)
@@ -1427,12 +1433,6 @@ class InspectorIssueDetails:
     connection_allowlist_issue_details: ConnectionAllowlistIssueDetails | None = field(
         default=None, metadata={"cdp_name": "connectionAllowlistIssueDetails"}
     )
-    user_reidentification_issue_details: UserReidentificationIssueDetails | None = (
-        field(  # noqa: E501
-            default=None,
-            metadata={"cdp_name": "userReidentificationIssueDetails"},
-        )
-    )
     permission_element_issue_details: PermissionElementIssueDetails | None = field(
         default=None, metadata={"cdp_name": "permissionElementIssueDetails"}
     )
@@ -1471,6 +1471,9 @@ class InspectorIssueDetails:
     )
     built_in_ai_issue_details: BuiltInAIIssueDetails | None = field(
         default=None, metadata={"cdp_name": "builtInAIIssueDetails"}
+    )
+    haptics_issue_details: HapticsIssueDetails | None = field(
+        default=None, metadata={"cdp_name": "hapticsIssueDetails"}
     )
 
 

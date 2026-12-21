@@ -358,12 +358,14 @@ class SetContentsSizeParams:
     width: int | None = None
     """
     The window contents width in DIP. Assumes current width if omitted. Must be
-    specified if 'height' is omitted.
+    specified if 'height' is omitted. Must be between 1 and 131072, and width * height
+    must not exceed 268435456.
     """
     height: int | None = None
     """
     The window contents height in DIP. Assumes current height if omitted. Must be
-    specified if 'width' is omitted.
+    specified if 'width' is omitted. Must be between 1 and 131072, and width * height
+    must not exceed 268435456.
     """
 
 

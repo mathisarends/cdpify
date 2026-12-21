@@ -267,6 +267,20 @@ class CreateIsolatedWorldParams:
     LocalDOMWindow caches the ContentSecurityPolicy object. The change takes effect on
     subsequent navigations when a new window context is created.
     """
+    sandbox_world: bool | None = field(
+        default=None, metadata={"cdp_name": "sandboxWorld"}
+    )
+    """
+    If true, creates a sandbox world instead of a regular isolated world. This
+    parameter is a prototype. The global object of a sandbox world is a plain object. It
+    has the ECMAScript built-ins, `console`, and a `document` property. `document` is a
+    read-only view of the DOM of the main world. The world has no `window`, no other Web
+    API, and no network access. Each call creates a new world. The command fails if
+    `grantUniveralAccess` is true or if `contentSecurityPolicy` is set.
+    `Runtime.executionContextCreated` reports the world with `auxData.type` equal to
+    `sandbox`. A navigation that creates a new window destroys the world. The client
+    must then create the world again. Experimental: this API may change or be removed.
+    """
 
 
 @dataclass(kw_only=True, slots=True)

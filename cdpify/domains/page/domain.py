@@ -240,6 +240,7 @@ class Page:
         world_name: str | None = None,
         grant_univeral_access: bool | None = None,
         content_security_policy: str | None = None,
+        sandbox_world: bool | None = None,
     ) -> CreateIsolatedWorldResult:
         """
         Creates an isolated world for the given frame.
@@ -255,6 +256,17 @@ class Page:
                 affect the active context in the same document because LocalDOMWindow
                 caches the ContentSecurityPolicy object. The change takes effect on
                 subsequent navigations when a new window context is created.
+            sandbox_world: If true, creates a sandbox world instead of a regular
+                isolated world. This parameter is a prototype. The global object of a
+                sandbox world is a plain object. It has the ECMAScript built-ins,
+                `console`, and a `document` property. `document` is a read-only view of
+                the DOM of the main world. The world has no `window`, no other Web API,
+                and no network access. Each call creates a new world. The command fails
+                if `grantUniveralAccess` is true or if `contentSecurityPolicy` is set.
+                `Runtime.executionContextCreated` reports the world with `auxData.type`
+                equal to `sandbox`. A navigation that creates a new window destroys the
+                world. The client must then create the world again. Experimental: this
+                API may change or be removed.
         """
         _params: dict[str, Any] = {}
         _params["frameId"] = _encode_value(frame_id)
@@ -264,6 +276,8 @@ class Page:
             _params["grantUniveralAccess"] = grant_univeral_access
         if content_security_policy is not None:
             _params["contentSecurityPolicy"] = content_security_policy
+        if sandbox_world is not None:
+            _params["sandboxWorld"] = sandbox_world
 
         result = await self._executor.execute(
             method=PageCommand.CREATE_ISOLATED_WORLD,

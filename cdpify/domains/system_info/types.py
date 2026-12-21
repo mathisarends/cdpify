@@ -193,3 +193,13 @@ class ProcessInfo:
     Specifies cumulative CPU usage in seconds across all threads of the process since
     the process start.
     """
+
+
+class ScrollbarType(CDPStrEnum):
+    """
+    Scrollbar type of `Emulation.setDeviceMetricsOverride`.
+    """
+
+    OVERLAY = "overlay"
+    CLASSIC = "classic"
+    DEFAULT = "default"

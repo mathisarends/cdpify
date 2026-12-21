@@ -211,21 +211,23 @@ class CreateTargetParams:
     """
     left: int | None = None
     """
-    Frame left origin in DIP (requires newWindow to be true or headless shell).
-    Experimental: this API may change or be removed.
+    Frame left origin in DIP (requires newWindow to be true or headless shell). Must be
+    between -10000000 and 10000000. Experimental: this API may change or be removed.
     """
     top: int | None = None
     """
-    Frame top origin in DIP (requires newWindow to be true or headless shell).
-    Experimental: this API may change or be removed.
+    Frame top origin in DIP (requires newWindow to be true or headless shell). Must be
+    between -10000000 and 10000000. Experimental: this API may change or be removed.
     """
     width: int | None = None
     """
-    Frame width in DIP (requires newWindow to be true or headless shell).
+    Frame width in DIP (requires newWindow to be true or headless shell). Must be
+    between 0 and 131072, and width * height must not exceed 268435456.
     """
     height: int | None = None
     """
-    Frame height in DIP (requires newWindow to be true or headless shell).
+    Frame height in DIP (requires newWindow to be true or headless shell). Must be
+    between 0 and 131072, and width * height must not exceed 268435456.
     """
     window_state: WindowState | None = field(
         default=None, metadata={"cdp_name": "windowState"}
