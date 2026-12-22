@@ -26,6 +26,12 @@ All notable changes to this project are documented here.
   `RuntimeError` when Ruff is missing or fails, and instead of `ValueError`
   for duplicate names.
 
+### Development
+
+- Smelt and the house policy are now 0.32.0. Two ignores for Smelt bugs are gone,
+  and new rules guard against duplicate enums, repeated `Annotated` parameter
+  types, mutually exclusive flags and mutable fields on frozen models.
+
 ## [0.10.0] - 2026-12-20
 
 ### Breaking changes

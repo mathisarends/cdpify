@@ -44,12 +44,12 @@ dev = [
     "ruff>=0.14.10",
     "websockets>=15.0.1",
     "pyright>=1.1.414",
-    "smelt-cli==0.31.0",
+    "smelt-cli==0.32.0",
     "house-policy",
 ]
 
 [tool.uv.sources]
-house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.31.0", subdirectory = "policies" }
+house-policy = { git = "https://github.com/mathisarends/smelt", tag = "v0.32.0", subdirectory = "policies" }
 
 [tool.setuptools.package-data]
 "cdpify" = ["py.typed"]
