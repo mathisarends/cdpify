@@ -105,5 +105,5 @@ class CdpDecodeError(CdpError):
         rebuild = partial(type(self), path=self.path)
         return rebuild, (self.model_type, self.missing_fields), self.__dict__
 
-    def _prepend(self, name: str) -> CdpDecodeError:
+    def _prepend(self, name: str) -> Self:
         return type(self)(self.model_type, self.missing_fields, path=(name, *self.path))

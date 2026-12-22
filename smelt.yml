@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.32.0/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.33.0/smelt.schema.json
 version: 4
 extends: [pkg:house_policy/base.yml]
 
@@ -130,22 +130,13 @@ rules:
   api/excess-package-import-paths: error
   api/missing-facade-export: error
   modeling/prefer-domain-exception: error
-  layout/duplicate-module-prefix: error
-  layout/excess-module-name-parts: error
   docs/missing-document-budget: error
   docs/excess-paragraph-words: {severity: error, max: 50}
-  modeling/duplicate-str-enum: error
-  modeling/mutually-exclusive-boolean-parameters: error
-  typing/duplicate-annotated-type: error
-  pydantic/mutable-field-in-frozen-model: error
 
 ignore:
   - rule: docs/missing-document-budget
     paths: [CHANGELOG.md]
     reason: Release notes grow with every release.
-  - rule: layout/file-name-convention
-    paths: [.pre-commit-config.yaml]
-    reason: pre-commit only looks for this exact filename.
   - rule: typing/untyped-dict-field
     modules: [cdpify.transports.messages]
     reason: Every CDP method and event defines the keys of its own params and result.
