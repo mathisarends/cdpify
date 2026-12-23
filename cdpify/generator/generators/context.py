@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 
 from cdpify.generator.schemas import Parameter
 from cdpify.protocol.naming import to_snake_case
@@ -43,10 +44,7 @@ class GenerationContext:
     def sorted_typing_names(self) -> tuple[str, ...]:
         return tuple(sorted(self._typing_names))
 
-    def local_import_names(
-        self, aliases: dict[str, str] | None = None
-    ) -> tuple[str, ...]:
-        aliases = aliases or {}
+    def local_import_names(self, aliases: Mapping[str, str] = {}) -> tuple[str, ...]:
         names = []
         for name in sorted(self._local_type_refs):
             alias = aliases.get(name)
