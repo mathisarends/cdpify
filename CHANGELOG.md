@@ -28,10 +28,15 @@ All notable changes to this project are documented here.
 
 ### Development
 
-- Smelt and the house policy are now 0.33.0. Three ignores for Smelt bugs are
-  gone, and new rules guard against duplicate enums, repeated `Annotated`
-  parameter types, mutually exclusive flags, mutable fields on frozen models,
-  imports between test modules and methods that should return `Self`.
+- Smelt and the house policy are now 0.34.0. Three ignores for Smelt bugs are
+  gone. New rules guard against:
+  - duplicate enums and repeated `Annotated` parameter types
+  - mutually exclusive flags
+  - mutable fields on frozen models
+  - imports between test modules
+  - methods that should return `Self`
+  - `contextlib.suppress(Exception)`
+  - parameters that accept `None` only to replace it with an empty collection
 
 ## [0.10.0] - 2026-12-20
 
