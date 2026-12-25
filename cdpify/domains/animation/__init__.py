@@ -30,9 +30,7 @@ if TYPE_CHECKING:
         AnimationStartedEvent,
         AnimationUpdatedEvent,
     )
-    from .types import (
-        Animation as AnimationType,
-    )
+    from .types import Animation as AnimationType
     from .types import (
         AnimationEffect,
         KeyframesRule,

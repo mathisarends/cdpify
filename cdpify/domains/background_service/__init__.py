@@ -17,9 +17,7 @@ if TYPE_CHECKING:
         StopObservingParams,
     )
     from .domain import BackgroundService
-    from .events import (
-        BackgroundServiceEvent as BackgroundServiceEventName,
-    )
+    from .events import BackgroundServiceEvent as BackgroundServiceEventName
     from .events import (
         BackgroundServiceEventReceivedEvent,
         RecordingStateChangedEvent,

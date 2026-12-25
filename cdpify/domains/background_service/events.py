@@ -8,12 +8,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import ClassVar
 
-from .types import (
-    BackgroundServiceEvent as BackgroundServiceEventType,
-)
-from .types import (
-    ServiceName,
-)
+from .types import BackgroundServiceEvent as BackgroundServiceEventType
+from .types import ServiceName
 
 
 class BackgroundServiceEvent(StrEnum):

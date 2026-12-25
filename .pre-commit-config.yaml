@@ -12,18 +12,12 @@ repos:
         args: ["--maxkb=1000"]
       - id: check-case-conflict
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.13.1
+  - repo: local
     hooks:
-      - id: ruff
-        args: [--fix, --exit-non-zero-on-fix, --ignore=F841]
-        exclude: ^cdpify/domains/
-      - id: ruff-format
-        exclude: ^cdpify/domains/
-
-  - repo: https://github.com/asottile/pyupgrade
-    rev: v3.15.2
-    hooks:
-      - id: pyupgrade
-        args: [--py39-plus]
-        exclude: ^cdpify/domains/
+      - id: smelt-verify
+        name: smelt verify
+        entry: uv run --frozen smelt verify
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
