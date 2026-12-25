@@ -39,7 +39,7 @@ class RawCdpEvent:
         return model
 
 
-_EventHandler = Callable[[RawCdpEvent], Awaitable[None]]
+type _EventHandler = Callable[[RawCdpEvent], Awaitable[None]]
 type _HandlersByEvent = dict[str | None, list[_EventHandler]]
 
 

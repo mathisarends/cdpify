@@ -69,6 +69,9 @@ def _build_method(
         result_model = None
 
     params_model = f"{pascal_name}Params" if command.parameters else None
+    deprecation = (
+        f"{domain_name}.{command.name} is deprecated" if command.deprecated else None
+    )
 
     return MethodView(
         name=to_identifier(command.name),
@@ -76,11 +79,7 @@ def _build_method(
         return_type=return_type,
         command_member=to_enum_name(command.name),
         docstring=method_docstring(command) or None,
-        deprecation=(
-            f"{domain_name}.{command.name} is deprecated"
-            if command.deprecated
-            else None
-        ),
+        deprecation=deprecation,
         params_model=params_model,
         result_model=result_model,
     )

@@ -17,7 +17,7 @@ _CDP_ENABLED_METADATA_KEY = "cdp"
 _CDP_NAME_METADATA_KEY = "cdp_name"
 _strict_decoding: ContextVar[bool] = ContextVar("cdpify_strict_decoding", default=True)
 
-_PresentValueDecoder = Callable[[Any], Any]
+type _PresentValueDecoder = Callable[[Any], Any]
 
 
 @dataclass(frozen=True, slots=True)
