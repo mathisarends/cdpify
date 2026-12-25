@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import itertools
 import json
 import logging
@@ -285,10 +286,8 @@ class WebSocketTransport:
         task = self._message_loop_task
         if task and not task.done() and task is not asyncio.current_task():
             task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
         self._message_loop_task = None
 
     def _fail_pending_requests(
