@@ -13,10 +13,7 @@ logging.basicConfig(
 )
 
 
-async def _main():
-    output_dir = Path("screencast_frames")
-    output_dir.mkdir(exist_ok=True)
-
+async def _main(output_dir: Path) -> None:
     ws_url = get_ws_url(start_url="https://example.com")
     print(f"Connecting to: {ws_url}\n")
 
@@ -49,7 +46,7 @@ async def _main():
         finally:
             print("🛑 Stopping screencast...")
             await connection.page.stop_screencast()
-            print(f"📹 Recorded {frame_count} frames to {output_dir.absolute()}")
+            print(f"📹 Recorded {frame_count} frames to {output_dir}")
 
 
 async def _save_frame(frame_data: str, frame_number: int, output_dir: Path) -> None:
@@ -60,7 +57,9 @@ async def _save_frame(frame_data: str, frame_number: int, output_dir: Path) -> N
 
 
 if __name__ == "__main__":
+    frames_dir = Path.cwd() / "screencast_frames"
+    frames_dir.mkdir(exist_ok=True)
     try:
-        asyncio.run(_main())
+        asyncio.run(_main(frames_dir))
     except KeyboardInterrupt:
         print("\n✅ Done!")

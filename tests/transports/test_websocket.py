@@ -19,6 +19,7 @@ from websockets.http11 import Request, Response
 from cdpify import (
     UNSET,
     CdpCommandError,
+    CdpConnection,
     CdpConnectionError,
     CdpTimeoutError,
     TransportEvent,
@@ -162,8 +163,6 @@ async def test_disconnect_fails_waiting_commands_and_closes_socket(
 
 @pytest.mark.asyncio
 async def test_client_forwards_explicit_connection_options(monkeypatch) -> None:
-    from cdpify import CdpConnection
-
     dial = AsyncMock(return_value=_ScriptedWebSocket([]))
     monkeypatch.setattr(websocket_module, "connect", dial)
     client = CdpConnection(
@@ -341,9 +340,11 @@ async def test_connection_log_names_only_the_endpoint(
 async def test_invalid_url_is_rejected_without_exposing_it(
     caplog: pytest.LogCaptureFixture, url: str, detail: str
 ) -> None:
-    with caplog.at_level("DEBUG", logger="cdpify"):
-        with pytest.raises(CdpConnectionError, match="ws:// or wss:// URL") as error:
-            await WebSocketTransport(url).connect()
+    with (
+        caplog.at_level("DEBUG", logger="cdpify"),
+        pytest.raises(CdpConnectionError, match="ws:// or wss:// URL") as error,
+    ):
+        await WebSocketTransport(url).connect()
 
     assert detail in str(error.value)
     assert error.value.__context__ is None
@@ -489,7 +490,10 @@ async def test_unsupported_parameter_is_rejected_before_sending(
         (UUID(int=1), "00000000-0000-0000-0000-000000000001"),
         (date(2026, 1, 2), "2026-01-02"),
         (time(3, 4, 5), "03:04:05"),
-        (datetime(2026, 1, 2, 3, 4, 5, 6), "2026-01-02T03:04:05.000006"),
+        (
+            datetime(2026, 1, 2, 3, 4, 5, 6),  # noqa: DTZ001 -- A naive value is the case.
+            "2026-01-02T03:04:05.000006",
+        ),
         (
             datetime(2026, 1, 2, tzinfo=timezone(timedelta(minutes=19, seconds=32))),
             "2026-01-02T00:00:00+00:19:32",

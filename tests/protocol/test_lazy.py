@@ -6,6 +6,14 @@ from typing import get_type_hints
 
 import pytest
 
+from cdpify import CdpClient, CdpConnection
+from cdpify.domains import DomainAccessors, DOMStorage, Page
+from cdpify.domains.animation import AnimationType
+from cdpify.domains.animation.types import Animation
+from cdpify.domains.dom_storage import DOMStorage as DirectDOMStorage
+from cdpify.domains.page import NavigateParams
+from cdpify.domains.page.commands import NavigateParams as DirectNavigateParams
+from cdpify.domains.page.domain import Page as DirectPage
 from cdpify.protocol.lazy import lazy_exports
 
 _PROJECT_ROOT = Path(__file__).parents[1]
@@ -44,9 +52,6 @@ def test_domain_accessor_loads_only_its_domain_on_demand() -> None:
 
 
 def test_client_and_domain_annotations_are_resolvable_at_runtime() -> None:
-    from cdpify import CdpClient, CdpConnection
-    from cdpify.domains import DomainAccessors
-
     connection = CdpConnection(transport=object())  # type: ignore[arg-type] -- Never connected.
     client = connection.for_session("S1")
     assert get_type_hints(CdpConnection.attach)["return"] is CdpClient
@@ -64,14 +69,6 @@ def test_client_and_domain_annotations_are_resolvable_at_runtime() -> None:
 
 
 def test_lazy_names_resolve_through_public_package_paths() -> None:
-    from cdpify.domains import DOMStorage, Page
-    from cdpify.domains.animation import AnimationType
-    from cdpify.domains.animation.types import Animation
-    from cdpify.domains.dom_storage import DOMStorage as DirectDOMStorage
-    from cdpify.domains.page import NavigateParams
-    from cdpify.domains.page.commands import NavigateParams as DirectNavigateParams
-    from cdpify.domains.page.domain import Page as DirectPage
-
     assert Page is DirectPage
     assert DOMStorage is DirectDOMStorage
     assert NavigateParams is DirectNavigateParams

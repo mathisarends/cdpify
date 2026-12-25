@@ -1,12 +1,11 @@
+from typing import Any
+
+from cdpify import UNSET, decode_cdp, encode_cdp
 from cdpify.generator.generators import types
 from cdpify.generator.schemas import Domain, Parameter, TypeDefinition
 
 
 def test_optional_any_uses_unset_and_retains_explicit_null() -> None:
-    from typing import Any
-
-    from cdpify import UNSET, decode_cdp, encode_cdp
-
     domain = Domain(
         domain="Sample",
         types=[

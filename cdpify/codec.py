@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from contextvars import ContextVar
 from dataclasses import MISSING, Field, dataclass, is_dataclass
 from enum import StrEnum
@@ -7,6 +7,7 @@ from functools import cache
 from types import MappingProxyType, UnionType
 from typing import Any, TypeAliasType, Union, get_args, get_origin
 
+from .decoders import ValueDecoder, dict_decoder, enum_decoder, list_decoder
 from .error import CdpArgumentError, CdpDecodeError, CdpEncodeError
 from .protocol.type_hints import is_any, is_dataclass_type, resolve_fields
 from .unset import UNSET
@@ -17,14 +18,12 @@ _CDP_ENABLED_METADATA_KEY = "cdp"
 _CDP_NAME_METADATA_KEY = "cdp_name"
 _strict_decoding: ContextVar[bool] = ContextVar("cdpify_strict_decoding", default=True)
 
-_PresentValueDecoder = Callable[[Any], Any]
-
 
 @dataclass(frozen=True, slots=True)
 class _FieldPlan:
     name: str
     cdp_name: str
-    decoder: _PresentValueDecoder | None
+    decoder: ValueDecoder | None
     init: bool
     required: bool
     wire_enabled: bool
@@ -156,9 +155,7 @@ def _encode_value(value: Any) -> Any:
     return value
 
 
-def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
-    if field_type is Any:
-        return None
+def _build_decoder(field_type: Any) -> ValueDecoder | None:
     if isinstance(field_type, TypeAliasType):
         return _build_decoder(field_type.__value__)
 
@@ -166,70 +163,36 @@ def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
     args = get_args(field_type)
 
     if origin in (Union, UnionType):
-        candidates = [arg for arg in args if arg is not type(None)]
-        if len(candidates) == 1:
-            return _build_decoder(candidates[0])
-        model_type = next(filter(is_dataclass_type, candidates), None)
-        return None if model_type is None else _lazy_model_decoder(model_type)
-
-    if origin is list and args:
-        item_decoder = _build_decoder(args[0])
-        return None if item_decoder is None else _list_decoder(item_decoder)
-
-    if origin is dict and len(args) == 2:
-        item_decoder = _build_decoder(args[1])
-        return None if item_decoder is None else _dict_decoder(item_decoder)
-
+        return _build_union_decoder(args)
+    if origin in (list, dict) and args:
+        return _build_container_decoder(origin, item_type=args[-1])
     if is_dataclass_type(field_type):
         return _lazy_model_decoder(field_type)
-
     if isinstance(field_type, type) and issubclass(field_type, StrEnum):
-        return _enum_decoder(field_type)
-
+        return enum_decoder(field_type)
     return None
 
 
-def _list_decoder[T](
-    item_decoder: Callable[[Any], T],
-) -> Callable[[list[Any]], list[T | None]]:
-    def decode(values: list[Any]) -> list[T | None]:
-        decoded: list[T | None] = []
-        for item in values:
-            decoded.append(None if item is None else item_decoder(item))
-        return decoded
-
-    return decode
+def _build_union_decoder(members: tuple[Any, ...]) -> ValueDecoder | None:
+    candidates = [member for member in members if member is not type(None)]
+    if len(candidates) == 1:
+        return _build_decoder(candidates[0])
+    model_type = next(filter(is_dataclass_type, candidates), None)
+    return None if model_type is None else _lazy_model_decoder(model_type)
 
 
-def _dict_decoder[T](
-    item_decoder: Callable[[Any], T],
-) -> Callable[[dict[str, Any]], dict[str, T | None]]:
-    def decode(values: dict[str, Any]) -> dict[str, T | None]:
-        decoded: dict[str, T | None] = {}
-        for key, item in values.items():
-            decoded[key] = None if item is None else item_decoder(item)
-        return decoded
-
-    return decode
-
-
-class _KnownEnumMembers(dict[str, StrEnum]):
-    def __init__(self, enum_type: type[StrEnum]) -> None:
-        super().__init__(
-            (member.value, member) for member in enum_type.__members__.values()
-        )
-        self._enum_type = enum_type
-
-    def __missing__(self, unknown_value: str) -> StrEnum:
-        return self._enum_type(unknown_value)
+def _build_container_decoder(
+    container: type[list] | type[dict], *, item_type: Any
+) -> ValueDecoder | None:
+    item_decoder = _build_decoder(item_type)
+    if item_decoder is None:
+        return None
+    if container is list:
+        return list_decoder(item_decoder)
+    return dict_decoder(item_decoder)
 
 
-@cache
-def _enum_decoder(enum_type: type[StrEnum]) -> Callable[[str], StrEnum]:
-    return _KnownEnumMembers(enum_type).__getitem__
-
-
-def _lazy_model_decoder(model_type: type) -> _PresentValueDecoder:
+def _lazy_model_decoder(model_type: type) -> ValueDecoder:
     def decode(value: Any) -> Any:
         return _decode_model(model_type, value) if isinstance(value, dict) else value
 

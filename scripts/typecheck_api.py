@@ -16,7 +16,7 @@ class _Executor:
     async def execute(
         self, *, method: str, params: dict[str, Any] | None
     ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
-        return {}
+        raise NotImplementedError
 
 
 # smelt: ignore-next[complexity/unused-definition] -- Only Pyright reads it.

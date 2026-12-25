@@ -11,6 +11,7 @@ from unittest.mock import Mock, create_autospec
 import pytest
 
 from cdpify import CdpStreamClosedError, TransportEvent
+from cdpify.domains.network import LoadingFailedEvent, ResourceType
 from cdpify.events import EventRouter, RawCdpEvent
 
 
@@ -43,8 +44,6 @@ def _other_event(value: int, session_id: str | None = None) -> TransportEvent:
 
 @pytest.mark.asyncio
 async def test_generated_enum_event_marker_routes_wire_strings() -> None:
-    from cdpify.domains.network import LoadingFailedEvent, ResourceType
-
     router = EventRouter()
     async with router.listen(LoadingFailedEvent, session_id=None) as events:
         assert (
@@ -559,5 +558,5 @@ def test_one_event_name_cannot_decode_to_two_classes() -> None:
 
         value: int
 
-    with pytest.raises(TypeError, match="Test.event is listed with more than one"):
+    with pytest.raises(TypeError, match=r"Test\.event is listed with more than one"):
         EventRouter().listen(_Event, Duplicate, session_id=None)

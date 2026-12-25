@@ -42,7 +42,7 @@ class BoundCommandExecutor:
         self,
         method: str,
         params: dict[str, Any] | None = None,
-        timeout_seconds: float | None | UnsetType = UNSET,
+        timeout_seconds: float | UnsetType | None = UNSET,
     ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         session = self._session
         if session is not None:

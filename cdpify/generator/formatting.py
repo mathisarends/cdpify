@@ -3,14 +3,16 @@ from pathlib import Path
 
 from .errors import GenerationError
 
+_ISOLATED_SETTINGS = ("--isolated", "--target-version", "py312")
+
 
 def format_python_tree(directory: Path) -> None:
     _run_ruff(directory, "format")
-    _run_ruff(directory, "check", "--fix")
+    _run_ruff(directory, "check", "--select", "E,W,F,I", "--fix")
 
 
 def _run_ruff(directory: Path, *arguments: str) -> None:
-    command = ["ruff", *arguments, str(directory)]
+    command = ["ruff", *arguments, *_ISOLATED_SETTINGS, str(directory)]
 
     try:
         subprocess.run(command, capture_output=True, text=True, check=True)

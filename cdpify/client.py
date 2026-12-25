@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from dataclasses import dataclass
 from functools import partial
@@ -41,7 +42,7 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
         method: str,
         params: dict[str, Any] | None = None,
         *,
-        timeout_seconds: float | None | UnsetType = UNSET,
+        timeout_seconds: float | UnsetType | None = UNSET,
     ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         return await self._executor.execute(
             method=method, params=params, timeout_seconds=timeout_seconds
@@ -283,10 +284,8 @@ class CdpConnection(_CdpEndpoint):
         task = self._event_loop_task
         if task and not task.done():
             task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
         self._event_loop_task = None
 
 
@@ -374,7 +373,7 @@ def _resolve_transport(
         raise CdpArgumentError("CdpConnection requires either url or transport")
 
     try:
-        from .transports.websocket import WebSocketTransport
+        from .transports.websocket import WebSocketTransport  # noqa: PLC0415 -- Needs the websocket extra.
     except ModuleNotFoundError as error:
         if error.name == "websockets":
             raise CdpMissingExtraError(

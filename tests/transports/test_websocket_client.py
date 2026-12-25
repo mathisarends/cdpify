@@ -206,12 +206,10 @@ async def test_overlapping_connects_open_only_one_socket(
 async def test_failed_callback_connection_closes_existing_subscriptions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from cdpify.transports import websocket
-
     async def fail(*args: object, **kwargs: object) -> None:
         raise OSError("Connection refused")
 
-    monkeypatch.setattr(websocket, "connect", fail)
+    monkeypatch.setattr(websocket_module, "connect", fail)
     client = CdpConnection("ws://example", max_queue_size=1)
     events = client.listen(_Event)
 

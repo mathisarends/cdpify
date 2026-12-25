@@ -26,9 +26,17 @@ All notable changes to this project are documented here.
   `RuntimeError` when Ruff is missing or fails, and instead of `ValueError`
   for duplicate names.
 
+### Fixes
+
+- The generator ignores Ruff settings around the output directory. A
+  `ruff.toml` in a parent directory could change the generated code or make
+  `python -m cdpify.generator` fail.
+
 ### Development
 
-- Smelt and the house policy are now 0.34.0. Three ignores for Smelt bugs are
+- Smelt is now 0.36.0. The shared Smelt Policy in `.smelt/` replaces the house
+  policy and now also sets the Ruff rules. `uv run smelt verify` checks
+  formatting, Ruff and Smelt at once. Three ignores for Smelt bugs are
   gone. New rules guard against:
   - duplicate enums and repeated `Annotated` parameter types
   - mutually exclusive flags

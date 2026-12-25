@@ -7,12 +7,10 @@ from .formatting import format_python_tree
 from .generators import (
     accessors,
     commands,
+    domain as domain_generator,
     events,
     init,
     types,
-)
-from .generators import (
-    domain as domain_generator,
 )
 from .generators.names import require_unique_names
 from .schemas import Domain

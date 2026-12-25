@@ -36,12 +36,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --python ${{ matrix.python-version }} --dev --extra orjson
 
-      - name: Ruff check
-        run: uv run --python ${{ matrix.python-version }} ruff check . --exclude cdpify/domains
-
-      - name: Ruff format check
-        run: uv run --python ${{ matrix.python-version }} ruff format --check . --exclude cdpify/domains
-
       - name: Run tests
         run: uv run --python ${{ matrix.python-version }} --extra orjson pytest tests -v
 
@@ -53,8 +47,8 @@ jobs:
       - uses: astral-sh/setup-uv@v4
       - run: uv python install 3.14
       - run: uv sync --python 3.14 --dev --extra orjson --locked
-      - name: Check architecture and maintainability
-        run: uv run --locked smelt check --fail-on warning --show-hints
+      - name: Check formatting, lint rules and architecture
+        run: uv run --frozen smelt verify --format github
       - name: Check public API types and library sources
         run: uv run --python 3.14 --extra orjson pyright
       - name: Check generated code against bundled specs

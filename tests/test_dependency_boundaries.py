@@ -26,7 +26,7 @@ def test_generator_dependencies_are_optional() -> None:
     }
 
     assert runtime_dependencies.isdisjoint(_GENERATOR_ONLY_PACKAGES)
-    assert _GENERATOR_ONLY_PACKAGES <= generator_dependencies
+    assert generator_dependencies >= _GENERATOR_ONLY_PACKAGES
 
 
 def test_websocket_dependency_is_optional() -> None:
@@ -43,7 +43,7 @@ def test_websocket_dependency_is_optional() -> None:
     }
 
     assert runtime_dependencies.isdisjoint(_OPTIONAL_TRANSPORT_PACKAGES)
-    assert _OPTIONAL_TRANSPORT_PACKAGES <= websocket_dependencies
+    assert websocket_dependencies >= _OPTIONAL_TRANSPORT_PACKAGES
 
 
 def test_runtime_does_not_import_generator_code_or_dependencies() -> None:

@@ -1,3 +1,5 @@
+import copy
+import pickle
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import Mock
@@ -5,8 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from cdpify import UNSET, CdpDecodeError, UnsetType, decode_cdp, encode_cdp
-from cdpify import decode_cdp as public_decode_cdp
-from cdpify import encode_cdp as public_encode_cdp
+from cdpify.domains.runtime import CallArgument, EvaluateResult
 from cdpify.protocol import type_hints
 
 
@@ -28,11 +29,6 @@ class _Parent:
 class _StringHintsModel:
     value: "int" = field(metadata={"cdp_name": "value"})
     known: "int" = field(metadata={"cdp_name": "known"})
-
-
-def test_codec_is_available_from_the_public_package() -> None:
-    assert public_decode_cdp is decode_cdp
-    assert public_encode_cdp is encode_cdp
 
 
 def test_deserializes_nested_models_and_optional_lists() -> None:
@@ -78,8 +74,6 @@ def test_strictness_propagates_to_nested_models_and_does_not_leak() -> None:
 
 
 def test_any_preserves_null_and_unset_omits_the_field() -> None:
-    from cdpify.domains.runtime import CallArgument
-
     assert encode_cdp(CallArgument()) == {}
     assert encode_cdp(CallArgument(value=None)) == {"value": None}
     assert decode_cdp(CallArgument, {}).value is UNSET
@@ -95,8 +89,6 @@ def test_any_preserves_null_and_unset_omits_the_field() -> None:
     ],
 )
 def test_unset_cannot_be_used_inside_a_json_value(nested: object) -> None:
-    from cdpify.domains.runtime import CallArgument
-
     with pytest.raises(TypeError, match="UNSET"):
         encode_cdp(CallArgument(value=nested))
 
@@ -113,8 +105,6 @@ def test_required_any_accepts_explicit_null() -> None:
 
 
 def test_unset_is_falsy_like_the_undefined_it_stands_for() -> None:
-    from cdpify.domains.runtime import EvaluateResult
-
     undefined = decode_cdp(EvaluateResult, {"result": {"type": "undefined"}})
 
     assert undefined.result.value is UNSET
@@ -123,9 +113,6 @@ def test_unset_is_falsy_like_the_undefined_it_stands_for() -> None:
 
 
 def test_unset_survives_copy_and_pickle_from_earlier_releases() -> None:
-    import copy
-    import pickle
-
     assert isinstance(UNSET, UnsetType)
     assert copy.deepcopy(UNSET) is UNSET
     assert pickle.loads(pickle.dumps(UNSET)) is UNSET
