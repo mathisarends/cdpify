@@ -26,6 +26,12 @@ All notable changes to this project are documented here.
   `RuntimeError` when Ruff is missing or fails, and instead of `ValueError`
   for duplicate names.
 
+### Fixes
+
+- The generator ignores Ruff settings around the output directory. A
+  `ruff.toml` in a parent directory could change the generated code or make
+  `python -m cdpify.generator` fail.
+
 ### Development
 
 - Smelt and the house policy are now 0.34.0. Three ignores for Smelt bugs are

@@ -65,6 +65,25 @@ def test_omits_empty_optional_modules(empty_domain: Domain, tmp_path: Path) -> N
     }
 
 
+def test_ignores_ruff_settings_around_the_output(
+    simple_domain: Domain, tmp_path: Path
+) -> None:
+    generator.generate_domains([simple_domain], tmp_path / "plain")
+    configured = tmp_path / "configured"
+    configured.mkdir()
+    settings = "line-length = 40\n[lint]\nselect = ['ALL']\n"
+    (configured / "ruff.toml").write_text(settings, encoding="utf-8")
+
+    generator.generate_domains([simple_domain], configured / "domains")
+
+    plain_files = sorted((tmp_path / "plain").rglob("*.py"))
+    assert plain_files
+    for plain_file in plain_files:
+        relative_path = plain_file.relative_to(tmp_path / "plain")
+        configured_file = configured / "domains" / relative_path
+        assert configured_file.read_bytes() == plain_file.read_bytes()
+
+
 def test_missing_ruff_has_actionable_error(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_missing(*args: object, **kwargs: object) -> None:
         raise FileNotFoundError
