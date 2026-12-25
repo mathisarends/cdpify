@@ -614,31 +614,33 @@ async def test_buffered_event_keeps_its_original_target_and_parent(
     current_worker_target: str | None,
 ) -> None:
     transport = _Transport()
-    async with CdpConnection(transport=transport) as connection:
-        async with connection.listen_all(_Event) as events:
-            transport.attach("tab", "page-target")
-            transport.attach("worker", "worker-target", parent="tab")
-            transport.emit(TransportEvent("Test.event", {"value": 7}, "worker"))
-            await _delivered(connection)
+    async with (
+        CdpConnection(transport=transport) as connection,
+        connection.listen_all(_Event) as events,
+    ):
+        transport.attach("tab", "page-target")
+        transport.attach("worker", "worker-target", parent="tab")
+        transport.emit(TransportEvent("Test.event", {"value": 7}, "worker"))
+        await _delivered(connection)
 
-            await end_session(connection, transport)
-            await _delivered(connection)
+        await end_session(connection, transport)
+        await _delivered(connection)
 
-            received = await events.next(timeout_seconds=1)
-            assert received.value == _Event(value=7)
-            worker = received.client
-            assert isinstance(worker, CdpClient)
-            assert worker.session_id == "worker"
-            assert worker.is_closed
-            assert worker.target_id == "worker-target"
-            parent = worker.parent
-            assert isinstance(parent, CdpClient)
-            assert parent.target_id == "page-target"
-            assert parent.is_closed is not parent_stays_open
-            assert (parent is connection.for_session("tab")) is parent_stays_open
-            assert connection.for_session("worker").target_id == current_worker_target
-            with pytest.raises(CdpSessionClosedError):
-                await worker.page.enable()
+        received = await events.next(timeout_seconds=1)
+        assert received.value == _Event(value=7)
+        worker = received.client
+        assert isinstance(worker, CdpClient)
+        assert worker.session_id == "worker"
+        assert worker.is_closed
+        assert worker.target_id == "worker-target"
+        parent = worker.parent
+        assert isinstance(parent, CdpClient)
+        assert parent.target_id == "page-target"
+        assert parent.is_closed is not parent_stays_open
+        assert (parent is connection.for_session("tab")) is parent_stays_open
+        assert connection.for_session("worker").target_id == current_worker_target
+        with pytest.raises(CdpSessionClosedError):
+            await worker.page.enable()
 
 
 @pytest.mark.asyncio

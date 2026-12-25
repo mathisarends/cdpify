@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -32,7 +33,7 @@ def browser_url(tmp_path_factory):
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     ]
-    executable = next((p for p in candidates if p and os.path.isfile(p)), None)
+    executable = next((p for p in candidates if p and Path(p).is_file()), None)
     if executable is None:
         pytest.skip("Chrome not found; set CHROME_PATH")
     profile = tmp_path_factory.mktemp("cdpify-chrome")
