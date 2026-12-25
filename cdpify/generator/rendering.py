@@ -13,8 +13,8 @@ def _environment() -> Environment:
         trim_blocks=True,
         undefined=StrictUndefined,
     )
-    environment.filters["prefix_domain_import"] = (
-        lambda module: f"from cdpify.domains import {module}"
+    environment.filters["prefix_domain_import"] = lambda module: (
+        f"from cdpify.domains import {module}"
     )
     return environment
 

@@ -7,12 +7,12 @@ from cdpify.error import CdpSessionClosedError
 
 class SessionState:
     __slots__ = (
-        "session_id",
-        "target_id",
-        "parent",
         "_closed",
         "_commands",
         "_interrupted",
+        "parent",
+        "session_id",
+        "target_id",
     )
 
     def __init__(self, session_id: str) -> None:

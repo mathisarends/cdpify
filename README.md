@@ -23,11 +23,9 @@ async with connect(page_ws_url) as ws:
         pass  # an event, not the reply
 
     root_id = reply["result"]["root"]["nodeId"]
-    await ws.send(json.dumps({
-        "id": 2,
-        "method": "DOM.querySelectorAll",
-        "params": {"nodeId": root_id, "selector": "a[href]"},
-    }))
+    params = {"nodeId": root_id, "selector": "a[href]"}
+    query = {"id": 2, "method": "DOM.querySelectorAll", "params": params}
+    await ws.send(json.dumps(query))
     while (reply := json.loads(await ws.recv())).get("id") != 2:
         pass
 

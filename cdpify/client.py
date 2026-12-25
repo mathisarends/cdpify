@@ -41,7 +41,7 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
         method: str,
         params: dict[str, Any] | None = None,
         *,
-        timeout_seconds: float | None | UnsetType = UNSET,
+        timeout_seconds: float | UnsetType | None = UNSET,
     ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
         return await self._executor.execute(
             method=method, params=params, timeout_seconds=timeout_seconds

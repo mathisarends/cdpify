@@ -18,12 +18,12 @@ def validate_queue_options(max_queue_size: int, *, overflow: OverflowPolicy) -> 
 
 class EventQueue[T]:
     __slots__ = (
-        "_items",
-        "_ready",
         "_closed",
+        "_error",
+        "_items",
         "_max_size",
         "_overflow",
-        "_error",
+        "_ready",
         "dropped_events",
     )
 
