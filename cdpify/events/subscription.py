@@ -53,7 +53,7 @@ class EventSubscription[T]:
     def dropped_events(self) -> int:
         return self._buffer.dropped_events
 
-    async def next(self, timeout_seconds: float | None | UnsetType = UNSET) -> T:
+    async def next(self, timeout_seconds: float | UnsetType | None = UNSET) -> T:
         event = await self._receive(
             self._timeout_seconds if timeout_seconds is UNSET else timeout_seconds
         )
