@@ -157,8 +157,6 @@ def _encode_value(value: Any) -> Any:
 
 
 def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
-    if field_type is Any:
-        return None
     if isinstance(field_type, TypeAliasType):
         return _build_decoder(field_type.__value__)
 
@@ -166,37 +164,40 @@ def _build_decoder(field_type: Any) -> _PresentValueDecoder | None:
     args = get_args(field_type)
 
     if origin in (Union, UnionType):
-        candidates = [arg for arg in args if arg is not type(None)]
-        if len(candidates) == 1:
-            return _build_decoder(candidates[0])
-        model_type = next(filter(is_dataclass_type, candidates), None)
-        return None if model_type is None else _lazy_model_decoder(model_type)
-
-    if origin is list and args:
-        item_decoder = _build_decoder(args[0])
-        return None if item_decoder is None else _list_decoder(item_decoder)
-
-    if origin is dict and len(args) == 2:
-        item_decoder = _build_decoder(args[1])
-        return None if item_decoder is None else _dict_decoder(item_decoder)
-
+        return _build_union_decoder(args)
+    if origin in (list, dict) and args:
+        return _build_container_decoder(origin, item_type=args[-1])
     if is_dataclass_type(field_type):
         return _lazy_model_decoder(field_type)
-
     if isinstance(field_type, type) and issubclass(field_type, StrEnum):
         return _enum_decoder(field_type)
-
     return None
+
+
+def _build_union_decoder(members: tuple[Any, ...]) -> _PresentValueDecoder | None:
+    candidates = [member for member in members if member is not type(None)]
+    if len(candidates) == 1:
+        return _build_decoder(candidates[0])
+    model_type = next(filter(is_dataclass_type, candidates), None)
+    return None if model_type is None else _lazy_model_decoder(model_type)
+
+
+def _build_container_decoder(
+    container: type[list] | type[dict], *, item_type: Any
+) -> _PresentValueDecoder | None:
+    item_decoder = _build_decoder(item_type)
+    if item_decoder is None:
+        return None
+    if container is list:
+        return _list_decoder(item_decoder)
+    return _dict_decoder(item_decoder)
 
 
 def _list_decoder[T](
     item_decoder: Callable[[Any], T],
 ) -> Callable[[list[Any]], list[T | None]]:
     def decode(values: list[Any]) -> list[T | None]:
-        decoded: list[T | None] = []
-        for item in values:
-            decoded.append(None if item is None else item_decoder(item))
-        return decoded
+        return [None if item is None else item_decoder(item) for item in values]
 
     return decode
 
@@ -205,10 +206,10 @@ def _dict_decoder[T](
     item_decoder: Callable[[Any], T],
 ) -> Callable[[dict[str, Any]], dict[str, T | None]]:
     def decode(values: dict[str, Any]) -> dict[str, T | None]:
-        decoded: dict[str, T | None] = {}
-        for key, item in values.items():
-            decoded[key] = None if item is None else item_decoder(item)
-        return decoded
+        return {
+            key: None if item is None else item_decoder(item)
+            for key, item in values.items()
+        }
 
     return decode
 
