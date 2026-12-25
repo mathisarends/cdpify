@@ -2,6 +2,7 @@ from cdpify.generator.schemas import (
     CDPSpecs,
     Command,
     Domain,
+    Parameter,
     ProtocolSpec,
     ProtocolVersion,
 )
@@ -20,14 +21,10 @@ def test_collection_defaults_are_not_shared() -> None:
 
 class TestParameterAlias:
     def test_ref_accepts_dollar_prefix(self) -> None:
-        from cdpify.generator.schemas import Parameter
-
         param = Parameter.model_validate({"name": "p", "$ref": "NodeId"})
         assert param.ref == "NodeId"
 
     def test_ref_accepts_field_name(self) -> None:
-        from cdpify.generator.schemas import Parameter
-
         param = Parameter(name="p", ref="NodeId")
         assert param.ref == "NodeId"
 

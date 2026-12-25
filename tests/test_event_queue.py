@@ -1,8 +1,10 @@
 import asyncio
+import json
 from dataclasses import dataclass
 from typing import ClassVar
 
 import pytest
+from websockets.asyncio.server import serve
 
 from cdpify import (
     CdpConnection,
@@ -57,10 +59,6 @@ async def test_subscription_can_override_client_overflow_policy() -> None:
 
 @pytest.mark.asyncio
 async def test_overflow_does_not_block_websocket_command_response() -> None:
-    import json
-
-    from websockets.asyncio.server import serve
-
     async def respond(socket):
         command = json.loads(await socket.recv())
         for i in range(3):

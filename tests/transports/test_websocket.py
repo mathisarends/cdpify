@@ -19,6 +19,7 @@ from websockets.http11 import Request, Response
 from cdpify import (
     UNSET,
     CdpCommandError,
+    CdpConnection,
     CdpConnectionError,
     CdpTimeoutError,
     TransportEvent,
@@ -162,8 +163,6 @@ async def test_disconnect_fails_waiting_commands_and_closes_socket(
 
 @pytest.mark.asyncio
 async def test_client_forwards_explicit_connection_options(monkeypatch) -> None:
-    from cdpify import CdpConnection
-
     dial = AsyncMock(return_value=_ScriptedWebSocket([]))
     monkeypatch.setattr(websocket_module, "connect", dial)
     client = CdpConnection(

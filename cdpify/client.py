@@ -374,7 +374,7 @@ def _resolve_transport(
         raise CdpArgumentError("CdpConnection requires either url or transport")
 
     try:
-        from .transports.websocket import WebSocketTransport
+        from .transports.websocket import WebSocketTransport  # noqa: PLC0415 -- Needs the websocket extra.
     except ModuleNotFoundError as error:
         if error.name == "websockets":
             raise CdpMissingExtraError(
