@@ -5,8 +5,6 @@ from unittest.mock import Mock
 import pytest
 
 from cdpify import UNSET, CdpDecodeError, UnsetType, decode_cdp, encode_cdp
-from cdpify import decode_cdp as public_decode_cdp
-from cdpify import encode_cdp as public_encode_cdp
 from cdpify.protocol import type_hints
 
 
@@ -28,11 +26,6 @@ class _Parent:
 class _StringHintsModel:
     value: "int" = field(metadata={"cdp_name": "value"})
     known: "int" = field(metadata={"cdp_name": "known"})
-
-
-def test_codec_is_available_from_the_public_package() -> None:
-    assert public_decode_cdp is decode_cdp
-    assert public_encode_cdp is encode_cdp
 
 
 def test_deserializes_nested_models_and_optional_lists() -> None:
