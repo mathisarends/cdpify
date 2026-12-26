@@ -25,6 +25,11 @@ architecture:
       min_imports_to_bundle: 3
       min_importers_to_export: 2
       public: [".", websocket]
+    protocol:
+      match: cdpify.protocol
+      public_symbols:
+        - names: [lazy.lazy_exports]
+          reason: Every generated package in cdpify/domains calls it.
     domain-renderers:
       match: cdpify.generator.generators
       public: [".", accessors, annotations, commands, context, docstrings, domain, events, init, names, types]
