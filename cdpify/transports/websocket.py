@@ -305,8 +305,8 @@ class WebSocketTransport:
         unblock_close_frame = asyncio.create_task(_discard_incoming(connection))
         try:
             await connection.close()
-        except Exception as error:  # noqa: BLE001 -- Local resources are released anyway.
-            logger.debug("Websocket close error: %s", error)
+        except Exception:
+            logger.exception("Websocket close error")
         finally:
             self._ws = None
             unblock_close_frame.cancel()
@@ -395,7 +395,7 @@ async def _discard_incoming(connection: ClientConnection) -> None:
     try:
         while True:
             await connection.recv(decode=False)
-    except Exception as error:  # noqa: BLE001 -- Draining only speeds up the close.
+    except websockets.exceptions.ConnectionClosed as error:
         logger.debug("Stopped discarding messages: %s", error)
 
 

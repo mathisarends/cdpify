@@ -601,6 +601,27 @@ async def test_failed_connect_releases_early_reader_and_retry_uses_fresh_stream(
 
 
 @pytest.mark.asyncio
+async def test_failed_close_is_logged_and_allows_reconnecting(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    class BrokenCloseSocket(_FakeWebSocket):
+        async def close(self) -> None:
+            raise RuntimeError("close failed")
+
+    connect = AsyncMock(side_effect=[BrokenCloseSocket(), _FakeWebSocket()])
+    monkeypatch.setattr(websocket_module, "connect", connect)
+    transport = WebSocketTransport("ws://example")
+
+    await transport.connect()
+    await transport.disconnect()
+
+    assert not transport.is_connected
+    assert "RuntimeError: close failed" in caplog.text
+    async with transport:
+        assert transport.is_connected
+
+
+@pytest.mark.asyncio
 async def test_cancelling_first_connect_ends_waiting_stream(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
