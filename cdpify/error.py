@@ -55,7 +55,7 @@ class CdpCommandError(CdpError):
 
     @classmethod
     def from_response(cls, method: str, error: Mapping[str, Any]) -> Self:
-        # smelt: ignore-next[modeling/excess-literal-key-lookups] -- CDP error adapter.
+        # smelt: ignore-next[modeling/excess-literal-key-lookups] -- The only place that reads the optional keys of a CDP error.
         return cls(
             method,
             code=error.get("code", -1),

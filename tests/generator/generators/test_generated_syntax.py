@@ -17,7 +17,7 @@ from cdpify.generator.schemas import Command, Domain, Parameter, TypeDefinition
     ],
 )
 def test_generated_modules_compile(
-    # smelt: ignore[tests/missing-outcome-check] -- Compilation checks syntax.
+    # smelt: ignore[tests/missing-outcome-check] -- compile() raises SyntaxError.
     filename: str,
     render: Callable[[Domain], str],
     simple_domain: Domain,

@@ -459,7 +459,7 @@ class HighlightConfig:
     """
     container_query_container_highlight_config: (
         ContainerQueryContainerHighlightConfig | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "containerQueryContainerHighlightConfig"},
     )

@@ -127,7 +127,7 @@ class WebSocketTransport:
             task = self._start_shutdown()
         await asyncio.shield(task)
 
-    # smelt: ignore-next[complexity/excess-positional-parameters] -- Published protocol.
+    # smelt: ignore-next[complexity/excess-positional-parameters] -- Same parameters as Transport.execute.
     async def execute(
         self,
         method: str,

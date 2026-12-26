@@ -768,7 +768,7 @@ class FederatedAuthUserInfoRequestIssueReason(CDPStrEnum):
 @dataclass(kw_only=True, slots=True)
 class EmailVerificationRequestIssueDetails:
     email_verification_request_issue_reason: EmailVerificationRequestIssueReason = (
-        field(  # noqa: E501
+        field(
             metadata={"cdp_name": "emailVerificationRequestIssueReason"},
         )
     )
@@ -1350,7 +1350,7 @@ class InspectorIssueDetails:
         default=None, metadata={"cdp_name": "heavyAdIssueDetails"}
     )
     content_security_policy_issue_details: ContentSecurityPolicyIssueDetails | None = (
-        field(  # noqa: E501
+        field(
             default=None,
             metadata={"cdp_name": "contentSecurityPolicyIssueDetails"},
         )
@@ -1383,7 +1383,7 @@ class InspectorIssueDetails:
         default=None, metadata={"cdp_name": "clientHintIssueDetails"}
     )
     federated_auth_request_issue_details: FederatedAuthRequestIssueDetails | None = (
-        field(  # noqa: E501
+        field(
             default=None,
             metadata={"cdp_name": "federatedAuthRequestIssueDetails"},
         )
@@ -1393,7 +1393,7 @@ class InspectorIssueDetails:
     )
     cookie_deprecation_metadata_issue_details: (
         CookieDeprecationMetadataIssueDetails | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "cookieDeprecationMetadataIssueDetails"},
     )
@@ -1405,7 +1405,7 @@ class InspectorIssueDetails:
     )
     federated_auth_user_info_request_issue_details: (
         FederatedAuthUserInfoRequestIssueDetails | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "federatedAuthUserInfoRequestIssueDetails"},
     )
@@ -1413,7 +1413,7 @@ class InspectorIssueDetails:
         default=None, metadata={"cdp_name": "sharedDictionaryIssueDetails"}
     )
     element_accessibility_issue_details: ElementAccessibilityIssueDetails | None = (
-        field(  # noqa: E501
+        field(
             default=None,
             metadata={"cdp_name": "elementAccessibilityIssueDetails"},
         )
@@ -1428,7 +1428,7 @@ class InspectorIssueDetails:
         default=None, metadata={"cdp_name": "connectionAllowlistIssueDetails"}
     )
     user_reidentification_issue_details: UserReidentificationIssueDetails | None = (
-        field(  # noqa: E501
+        field(
             default=None,
             metadata={"cdp_name": "userReidentificationIssueDetails"},
         )
@@ -1441,13 +1441,13 @@ class InspectorIssueDetails:
     )
     selective_permissions_intervention_issue_details: (
         SelectivePermissionsInterventionIssueDetails | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "selectivePermissionsInterventionIssueDetails"},
     )
     email_verification_request_issue_details: (
         EmailVerificationRequestIssueDetails | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "emailVerificationRequestIssueDetails"},
     )
@@ -1459,12 +1459,12 @@ class InspectorIssueDetails:
     )
     viewport_fit_cover_missing_safe_area_inset_top_issue_details: (
         ViewportFitCoverMissingSafeAreaInsetTopIssueDetails | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "viewportFitCoverMissingSafeAreaInsetTopIssueDetails"},
     )
     web_mcp_tool_rejection_issue_details: WebMCPToolRejectionIssueDetails | None = (
-        field(  # noqa: E501
+        field(
             default=None,
             metadata={"cdp_name": "webMCPToolRejectionIssueDetails"},
         )

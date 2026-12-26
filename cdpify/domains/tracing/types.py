@@ -26,7 +26,7 @@ class TraceConfig:
             "echoToConsole",
         ]
         | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "recordMode"},
     )

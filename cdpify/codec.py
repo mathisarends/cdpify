@@ -37,7 +37,7 @@ class _ModelPlan:
     required_names: frozenset[str]
 
 
-# smelt: ignore-next[typing/untyped-dict-return] -- Published wire format.
+# smelt: ignore-next[typing/untyped-dict-return] -- The encoded model decides the keys.
 def encode_cdp(model: Any) -> dict[str, Any]:
     plan = _compile_model(type(model))
     encoded: dict[str, Any] = {}

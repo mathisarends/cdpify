@@ -34,7 +34,7 @@ All notable changes to this project are documented here.
 
 ### Development
 
-- Smelt is now 0.36.0. The shared Smelt Policy in `.smelt/` replaces the house
+- Smelt is now 0.37.0. The shared Smelt Policy in `.smelt/` replaces the house
   policy and now also sets the Ruff rules. `uv run smelt verify` checks
   formatting, Ruff and Smelt at once. Three ignores for Smelt bugs are
   gone. New rules guard against:

@@ -14,13 +14,13 @@ _NOT_DECODED = object()
 
 @dataclass(frozen=True, slots=True)
 class RawCdpEvent:
-    # smelt: ignore-next[typing/untyped-dict-field] -- Each event defines its keys.
+    # smelt: ignore-next[typing/untyped-dict-field] -- The CDP event decides the keys.
     params: Mapping[str, Any]
     session_id: str | None = None
     method: str = ""
     session: SessionState | None = field(default=None, repr=False, compare=False)
     _decoded: dict[type, Any] = field(
-        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Decode cache.
+        # smelt: ignore[modeling/mutable-field-in-frozen-dataclass] -- Private decode cache, not part of the value.
         default_factory=dict,
         init=False,
         repr=False,
