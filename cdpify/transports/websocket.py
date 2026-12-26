@@ -397,6 +397,8 @@ async def _discard_incoming(connection: ClientConnection) -> None:
             await connection.recv(decode=False)
     except websockets.exceptions.ConnectionClosed as error:
         logger.debug("Stopped discarding messages: %s", error)
+    except Exception:
+        logger.exception("Discarding messages failed")
 
 
 def _create_pending_request(
