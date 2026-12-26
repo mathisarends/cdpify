@@ -11,7 +11,7 @@ from cdpify.error import CdpConnectionError
 
 class ConnectionOptions(TypedDict, total=False):
     proxy: None
-    # smelt: ignore-next[modeling/implicit-duration-unit] -- Named by asyncio.
+    # smelt: ignore-next[modeling/implicit-duration-unit] -- Passed on as a keyword that asyncio names.
     happy_eyeballs_delay: float
 
 

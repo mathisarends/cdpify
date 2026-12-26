@@ -16,7 +16,7 @@ class _Deprecated:
         stacklevel: int = 1,
     ) -> None:
         if not isinstance(message, str):
-            # smelt: ignore-next[modeling/prefer-domain-exception] -- Stdlib contract.
+            # smelt: ignore-next[modeling/prefer-domain-exception] -- Backport of warnings.deprecated, which raises TypeError.
             raise TypeError(f"Expected a message string, not {type(message).__name__}")
         self.message = message
         self.category = category

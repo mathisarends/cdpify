@@ -11,7 +11,7 @@ from cdpify import (
 from cdpify.domains import Page, network, runtime
 
 
-# smelt: ignore-next[idioms/prefer-callable-instance] -- Implements CommandExecutor.
+# smelt: ignore-next[idioms/prefer-callable-instance] -- Implements the CommandExecutor protocol.
 class _Executor:
     async def execute(
         self, *, method: str, params: dict[str, Any] | None
@@ -19,7 +19,7 @@ class _Executor:
         raise NotImplementedError
 
 
-# smelt: ignore-next[complexity/unused-definition] -- Only Pyright reads it.
+# smelt: ignore-next[complexity/unused-definition] -- Pyright checks its assert_type calls.
 async def _check_public_api(url: str) -> None:
     async with CdpConnection(url) as connection:
         assert_type(connection, CdpConnection)

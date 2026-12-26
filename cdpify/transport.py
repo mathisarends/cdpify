@@ -13,7 +13,7 @@ from typing import Any, Protocol, runtime_checkable
 @dataclass(frozen=True, slots=True)
 class TransportEvent:
     method: str
-    # smelt: ignore-next[typing/untyped-dict-field] -- Each event defines its keys.
+    # smelt: ignore-next[typing/untyped-dict-field] -- The CDP event decides the keys.
     params: Mapping[str, Any]
     session_id: str | None = None
 
@@ -34,7 +34,7 @@ class Transport(Protocol):
     async def disconnect(self) -> None:
         """Close the connection and release outstanding requests and event readers."""
 
-    # smelt: ignore-next[complexity/excess-positional-parameters] -- Published protocol.
+    # smelt: ignore-next[complexity/excess-positional-parameters] -- Custom transports implement this published signature.
     async def execute(
         self,
         method: str,
