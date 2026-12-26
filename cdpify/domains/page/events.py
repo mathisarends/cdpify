@@ -250,7 +250,7 @@ class FrameStartedNavigatingEvent:
         "historyDifferentDocument",
         "sameDocument",
         "differentDocument",
-    ] = field(  # noqa: E501
+    ] = field(
         metadata={"cdp_name": "navigationType"},
     )
 
@@ -528,7 +528,7 @@ class BackForwardCacheNotUsedEvent:
     """
     not_restored_explanations_tree: (
         BackForwardCacheNotRestoredExplanationTree | None
-    ) = field(  # noqa: E501
+    ) = field(
         default=None,
         metadata={"cdp_name": "notRestoredExplanationsTree"},
     )

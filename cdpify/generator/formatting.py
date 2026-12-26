@@ -8,7 +8,7 @@ _ISOLATED_SETTINGS = ("--isolated", "--target-version", "py312")
 
 def format_python_tree(directory: Path) -> None:
     _run_ruff(directory, "format")
-    _run_ruff(directory, "check", "--select", "E,W,F,I", "--fix")
+    _run_ruff(directory, "check", "--select", "E,W,F,I,RUF100", "--fix")
 
 
 def _run_ruff(directory: Path, *arguments: str) -> None:

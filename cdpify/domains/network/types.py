@@ -338,7 +338,7 @@ class Request:
         "same-origin",
         "strict-origin",
         "strict-origin-when-cross-origin",
-    ] = field(  # noqa: E501
+    ] = field(
         metadata={"cdp_name": "referrerPolicy"},
     )
     """
@@ -2326,7 +2326,7 @@ class RefreshEventDetails:
         "TransientSigningError",
         "InScopeRefreshNotYetNeeded",
         "Canceled",
-    ] = field(  # noqa: E501
+    ] = field(
         metadata={"cdp_name": "refreshResult"},
     )
     """
@@ -2379,7 +2379,7 @@ class TerminationEventDetails:
         "RefreshFatalError",
         "DevTools",
         "Replaced",
-    ] = field(  # noqa: E501
+    ] = field(
         metadata={"cdp_name": "deletionReason"},
     )
     """
@@ -2396,7 +2396,7 @@ class ChallengeEventDetails:
 
     challenge_result: Literal[
         "Success", "NoSessionId", "NoSessionMatch", "CantSetBoundCookie"
-    ] = field(  # noqa: E501
+    ] = field(
         metadata={"cdp_name": "challengeResult"},
     )
     """
