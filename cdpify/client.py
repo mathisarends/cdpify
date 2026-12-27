@@ -83,7 +83,6 @@ class _CdpEndpoint(DomainAccessors[BoundCommandExecutor]):
 
 
 class CdpConnection(_CdpEndpoint):
-    # smelt: ignore-next[complexity/excess-constructor-parameters] -- Users pass these published options by keyword.
     def __init__(
         self,
         url: str | None = None,
