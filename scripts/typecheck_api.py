@@ -11,11 +11,10 @@ from cdpify import (
 from cdpify.domains import Page, network, runtime
 
 
-# smelt: ignore-next[idioms/prefer-callable-instance] -- Implements the CommandExecutor protocol.
 class _Executor:
     async def execute(
         self, *, method: str, params: dict[str, Any] | None
-    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
 

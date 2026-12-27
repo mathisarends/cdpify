@@ -127,14 +127,13 @@ class WebSocketTransport:
             task = self._start_shutdown()
         await asyncio.shield(task)
 
-    # smelt: ignore-next[complexity/excess-positional-parameters] -- Same parameters as Transport.execute.
     async def execute(
         self,
         method: str,
         params: dict[str, Any] | None = None,
         session_id: str | None = None,
         timeout_seconds: float | None = None,
-    ) -> dict[str, Any]:  # smelt: ignore[typing/untyped-dict-return] -- Wire result.
+    ) -> dict[str, Any]:
         if not self.is_connected or self._is_shutting_down:
             raise CdpConnectionError("Not connected")
 
