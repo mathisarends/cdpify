@@ -34,7 +34,7 @@ All notable changes to this project are documented here.
 
 ### Development
 
-- Smelt is now 0.38.0. The shared Smelt Policy in `.smelt/base.yml` replaces the
+- Smelt is now 0.39.0. The shared Smelt Policy in `.smelt/base.yml` replaces the
   house policy. Ruff is a direct development dependency with its rules in
   `.smelt/ruff.toml`, and CI and the hooks run it separately from
   `uv run smelt check`. Three ignores for Smelt bugs are gone. New rules guard
