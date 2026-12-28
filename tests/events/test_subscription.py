@@ -29,6 +29,13 @@ class _OtherEvent:
     value: int
 
 
+@dataclass
+class _SameNameEvent:
+    __cdp_event__: ClassVar[str] = "Test.event"
+
+    value: int
+
+
 class _Routed(NamedTuple):
     value: object
     session_id: str | None
@@ -552,11 +559,5 @@ def test_event_name_cannot_rename_several_event_types() -> None:
 
 
 def test_one_event_name_cannot_decode_to_two_classes() -> None:
-    @dataclass
-    class Duplicate:
-        __cdp_event__: ClassVar[str] = "Test.event"
-
-        value: int
-
     with pytest.raises(TypeError, match=r"Test\.event is listed with more than one"):
-        EventRouter().listen(_Event, Duplicate, session_id=None)
+        EventRouter().listen(_Event, _SameNameEvent, session_id=None)

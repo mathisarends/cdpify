@@ -128,6 +128,8 @@ overrides:
 rules:
   docs/missing-document-budget: on
   docs/excess-paragraph-words: {max: 50}
+  layout/forbidden-nested-class: on
+  layout/misplaced-local-helper: on
 
 ignore:
   - rule: docs/missing-document-budget

@@ -46,6 +46,7 @@ All notable changes to this project are documented here.
   - methods that should return `Self`
   - `contextlib.suppress(Exception)`
   - parameters that accept `None` only to replace it with an empty collection
+  - classes and helpers nested in a function that use nothing from it
 
 ## [0.10.0] - 2026-12-20
 

@@ -31,6 +31,11 @@ class _StringHintsModel:
     known: "int" = field(metadata={"cdp_name": "known"})
 
 
+@dataclass
+class _RequiredAny:
+    value: Any
+
+
 def test_deserializes_nested_models_and_optional_lists() -> None:
     model = decode_cdp(
         _Parent,
@@ -94,14 +99,10 @@ def test_unset_cannot_be_used_inside_a_json_value(nested: object) -> None:
 
 
 def test_required_any_accepts_explicit_null() -> None:
-    @dataclass
-    class Required:
-        value: Any
-
-    assert encode_cdp(Required(value=None)) == {"value": None}
-    assert decode_cdp(Required, {"value": None}).value is None
+    assert encode_cdp(_RequiredAny(value=None)) == {"value": None}
+    assert decode_cdp(_RequiredAny, {"value": None}).value is None
     with pytest.raises(CdpDecodeError):
-        decode_cdp(Required, {})
+        decode_cdp(_RequiredAny, {})
 
 
 def test_unset_is_falsy_like_the_undefined_it_stands_for() -> None:
@@ -130,6 +131,7 @@ def test_ignores_unknown_wire_fields() -> None:
 
 def test_decode_reuses_resolved_field_types(monkeypatch: pytest.MonkeyPatch) -> None:
     @dataclass
+    # smelt: ignore-next[layout/forbidden-nested-class] -- The codec caches per class, so each run needs a new one.
     class Sample:
         value: int
 
