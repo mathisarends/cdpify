@@ -35,6 +35,16 @@ class _Nested:
     fields: _EnumFields
 
 
+@dataclass
+class _OptionalReasonModel:
+    reason: _Reason | None = None
+
+
+@dataclass
+class _StrictReasonModel:
+    reason: _StrictReason
+
+
 def test_known_values_return_canonical_members() -> None:
     assert _Reason("known") is _Reason.KNOWN
     assert _Reason("") is _Reason.EMPTY
@@ -91,22 +101,16 @@ def test_decodes_enums_in_nested_models_aliases_lists_and_dicts() -> None:
 
 
 def test_optional_enum_can_be_missing_or_null() -> None:
-    @dataclass
-    class OptionalEnum:
-        reason: _Reason | None = None
-
-    assert decode_cdp(OptionalEnum, {}).reason is None
-    assert decode_cdp(OptionalEnum, {"reason": None}).reason is None
+    assert decode_cdp(_OptionalReasonModel, {}).reason is None
+    assert decode_cdp(_OptionalReasonModel, {"reason": None}).reason is None
 
 
 def test_codec_also_supports_standard_str_enums() -> None:
-    @dataclass
-    class StrictEnum:
-        reason: _StrictReason
+    model = decode_cdp(_StrictReasonModel, {"reason": "known"})
 
-    assert decode_cdp(StrictEnum, {"reason": "known"}).reason is _StrictReason.KNOWN
+    assert model.reason is _StrictReason.KNOWN
     with pytest.raises(ValueError):
-        decode_cdp(StrictEnum, {"reason": "future-value"})
+        decode_cdp(_StrictReasonModel, {"reason": "future-value"})
 
 
 def test_orjson_encodes_known_and_unknown_enum_values() -> None:

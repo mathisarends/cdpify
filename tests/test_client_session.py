@@ -25,6 +25,13 @@ class _Event:
     value: int = field(metadata={"cdp_name": "value"})
 
 
+@dataclass(kw_only=True, slots=True)
+class _OtherEvent:
+    __cdp_event__: ClassVar[str] = "Test.other"
+
+    value: int = field(metadata={"cdp_name": "value"})
+
+
 class _Transport:
     def __init__(self) -> None:
         self.is_connected = False
@@ -663,16 +670,10 @@ async def test_buffered_event_read_after_reconnect_carries_a_closed_client() -> 
 
 @pytest.mark.asyncio
 async def test_several_event_types_arrive_in_wire_order_on_one_session() -> None:
-    @dataclass(kw_only=True, slots=True)
-    class Other:
-        __cdp_event__: ClassVar[str] = "Test.other"
-
-        value: int = field(metadata={"cdp_name": "value"})
-
     transport = _Transport()
     async with CdpConnection(transport=transport) as connection:
         tab = connection.for_session("A")
-        async with tab.listen(_Event, Other) as events:
+        async with tab.listen(_Event, _OtherEvent) as events:
             transport.emit(TransportEvent("Test.other", {"value": 1}, session_id="A"))
             transport.emit(TransportEvent("Test.event", {"value": 2}, session_id="B"))
             transport.emit(TransportEvent("Test.event", {"value": 3}, session_id="A"))
@@ -680,4 +681,4 @@ async def test_several_event_types_arrive_in_wire_order_on_one_session() -> None
             first = await events.next(timeout_seconds=1)
             second = await events.next(timeout_seconds=1)
 
-        assert (first, second) == (Other(value=1), _Event(value=3))
+        assert (first, second) == (_OtherEvent(value=1), _Event(value=3))

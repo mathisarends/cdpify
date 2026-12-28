@@ -24,6 +24,11 @@ class SlowTransport:
         return {}
 
 
+class _FailingTransport:
+    async def execute(self, **kwargs):
+        raise TimeoutError("transport-specific failure")
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scope", ["root", "session", "raw", "raw_session"])
 async def test_client_deadline_enforces_custom_transports(scope) -> None:
@@ -79,11 +84,7 @@ async def test_cancelling_a_command_cancels_the_transport_request() -> None:
 
 @pytest.mark.asyncio
 async def test_transport_timeout_error_is_not_relabelled_as_own_deadline() -> None:
-    class FailingTransport:
-        async def execute(self, **kwargs):
-            raise TimeoutError("transport-specific failure")
-
-    executor = BoundCommandExecutor(FailingTransport())
+    executor = BoundCommandExecutor(_FailingTransport())
     with pytest.raises(TimeoutError, match="transport-specific failure") as error:
         await executor.execute("Runtime.enable")
     assert not isinstance(error.value, CdpTimeoutError)
