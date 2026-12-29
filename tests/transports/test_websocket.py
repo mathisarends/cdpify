@@ -811,26 +811,27 @@ async def test_reconnect_resets_buffer_without_migrating_old_readers(
     await transport.disconnect()
 
 
+class _BlockedSendWebSocket(_FakeWebSocket):
+    def __init__(self) -> None:
+        super().__init__()
+        self.sending = asyncio.Event()
+        self.finished = asyncio.Event()
+
+    async def send(self, payload: str | bytes, *, text=None) -> None:
+        self.sending.set()
+        await self.finished.wait()
+        raise ConnectionClosedOK(None, None)
+
+    async def close(self) -> None:
+        self.finished.set()
+
+
 @pytest.mark.asyncio
 async def test_disconnect_during_send_handles_error_without_future_leak(
     monkeypatch: pytest.MonkeyPatch, loop_errors: list[dict[str, Any]]
 ) -> None:
-    class SendingSocket(_FakeWebSocket):
-        def __init__(self) -> None:
-            super().__init__()
-            self.sending = asyncio.Event()
-            self.finished = asyncio.Event()
-
-        async def send(self, payload: str | bytes, *, text=None) -> None:
-            self.sending.set()
-            await self.finished.wait()
-            raise ConnectionClosedOK(None, None)
-
-        async def close(self) -> None:
-            self.finished.set()
-
     transport = WebSocketTransport("ws://example")
-    socket = SendingSocket()
+    socket = _BlockedSendWebSocket()
     monkeypatch.setattr(websocket_module, "connect", AsyncMock(return_value=socket))
     await transport.connect()
     command = asyncio.create_task(transport.execute("Runtime.evaluate"))
