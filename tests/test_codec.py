@@ -131,7 +131,6 @@ def test_ignores_unknown_wire_fields() -> None:
 
 def test_decode_reuses_resolved_field_types(monkeypatch: pytest.MonkeyPatch) -> None:
     @dataclass
-    # smelt: ignore-next[layout/forbidden-nested-class] -- The codec caches per class, so each run needs a new one.
     class Sample:
         value: int
 
