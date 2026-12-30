@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.40.0/docs/schema/smelt.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.41.0/docs/schema/smelt.schema.json
 version: 5
 extends: [.smelt/base.yml]
 
@@ -43,19 +43,6 @@ architecture:
       public_symbols:
         - names: [chrome.get_ws_url]
           reason: The example scripts import it by its script-local module name.
-  importers:
-    jinja2:
-      only: [cdpify.generator.rendering]
-      reason: The rendering module owns the template engine.
-    orjson:
-      only: [cdpify.transports.websocket]
-      reason: The WebSocket transport handles JSON backend selection and fallback.
-    pydantic:
-      only: [cdpify.generator.schemas]
-      reason: The schema module validates CDP specs before rendering.
-    websockets:
-      only: [cdpify.transports.endpoint, cdpify.transports.websocket]
-      reason: The optional WebSocket transport owns the connection to the browser.
   optional_imports:
     default_entries: [cdpify]
     extras:
@@ -67,40 +54,40 @@ architecture:
       websocket:
         add_entries: [cdpify.transports]
         imports: [websockets]
+  layer_root: cdpify
   layers:
-    client:
-      modules: [cdpify]
-      may_depend_on: [runtime, websocket, protocol]
-    runtime:
-      modules: [cdpify.codec, cdpify.decoders, cdpify.error, cdpify.events, cdpify.event_queue, cdpify.executor, cdpify.transport, cdpify.unset]
-      may_depend_on: [protocol]
-    websocket:
-      modules: [cdpify.transports]
-      may_depend_on: [runtime, protocol]
-      third_party: {allow: [websockets, orjson]}
-    protocol:
-      modules: [cdpify.protocol]
-    generator:
-      modules: [cdpify.generator]
-      may_depend_on: [renderers, schema, generation-errors, protocol]
-    renderers:
-      modules: [cdpify.generator.generators]
-      may_depend_on: [templates, schema, generation-errors, protocol]
-    generation-errors:
-      modules: [cdpify.generator.errors]
-    templates:
-      modules: [cdpify.generator.rendering]
-      third_party: {allow: [jinja2]}
-    schema:
-      modules: [cdpify.generator.schemas]
-      third_party: {allow: [pydantic]}
-    tooling:
-      modules: [examples, scripts.typecheck_api]
-      may_depend_on: [client, runtime]
-      third_party: {allow: [chrome]}
-    generation-check:
-      modules: [scripts]
-      may_depend_on: [generator, schema]
+    client: [runtime, websocket, protocol]
+    runtime: [protocol]
+    websocket: [runtime, protocol]
+    protocol: []
+    generator: [renderers, schema, generation-errors, protocol]
+    renderers: [templates, schema, generation-errors, protocol]
+    generation-errors: []
+    templates: []
+    schema: []
+    tooling: [client, runtime]
+    generation-check: [generator, schema]
+  layer_modules:
+    client: [cdpify]
+    runtime: [
+      cdpify.codec, cdpify.decoders, cdpify.error, cdpify.events, cdpify.event_queue,
+      cdpify.executor, cdpify.transport, cdpify.unset,
+    ]
+    websocket: [cdpify.transports]
+    renderers: [cdpify.generator.generators]
+    generation-errors: [cdpify.generator.errors]
+    templates: [cdpify.generator.rendering]
+    schema: [cdpify.generator.schemas]
+    tooling: [examples, scripts.typecheck_api]
+    generation-check: [scripts]
+  third_party:
+    templates: [jinja2]
+    schema: [pydantic]
+    tooling: [chrome]
+    # The WebSocket transport handles JSON backend selection and fallback.
+    cdpify.transports.websocket: [orjson, websockets]
+    # The optional WebSocket transport owns the connection to the browser.
+    cdpify.transports.endpoint: [websockets]
 
 tests:
   layout: mirror
