@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## [0.11.0] - 2026-12-30
 
 ### Breaking changes
 
@@ -51,6 +51,8 @@ All notable changes to this project are documented here.
 - The generator ignores Ruff settings around the output directory. A
   `ruff.toml` in a parent directory could change the generated code or make
   `python -m cdpify.generator` fail.
+- Unexpected errors while closing the WebSocket are logged as errors with a
+  traceback. They used to appear only at debug level.
 
 ### Development
 
