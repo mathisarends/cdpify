@@ -37,6 +37,7 @@ from .commands import (
     GetRelayoutBoundaryResult,
     GetSearchResultsResult,
     GetTopLayerElementsResult,
+    GetVisibleContentQuadsResult,
     MoveToResult,
     PerformSearchResult,
     PushNodeByPathToFrontendResult,
@@ -348,6 +349,40 @@ class DOM:
             params=_params,
         )
         return decode_cdp(GetContentQuadsResult, result)
+
+    async def get_visible_content_quads(
+        self,
+        *,
+        node_id: NodeId | None = None,
+        backend_node_id: BackendNodeId | None = None,
+        object_id: runtime.RemoteObjectId | None = None,
+    ) -> GetVisibleContentQuadsResult:
+        """
+        Returns quads that describe the visible part of an element, along with the
+        visible fraction of the element. Visibility is computed as for an
+        IntersectionObserver with the implicit root, so it accounts for overflow clips
+        of ancestors, clip-path, iframes and the viewport, but not for other elements
+        covering the element. Works for elements only, not for other nodes.
+        Experimental: this API may change or be removed.
+
+        Args:
+            node_id: Identifier of the node.
+            backend_node_id: Identifier of the backend node.
+            object_id: JavaScript object id of the node wrapper.
+        """
+        _params: dict[str, Any] = {}
+        if node_id is not None:
+            _params["nodeId"] = _encode_value(node_id)
+        if backend_node_id is not None:
+            _params["backendNodeId"] = _encode_value(backend_node_id)
+        if object_id is not None:
+            _params["objectId"] = _encode_value(object_id)
+
+        result = await self._executor.execute(
+            method=DOMCommand.GET_VISIBLE_CONTENT_QUADS,
+            params=_params,
+        )
+        return decode_cdp(GetVisibleContentQuadsResult, result)
 
     async def get_document(
         self,

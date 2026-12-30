@@ -104,7 +104,7 @@ a `network.ResourceType` enum and `event.response.status` an `int`.
 
 ## From the CDP docs to Python
 
-All 59 domains are generated from the spec and follow the same naming rules, so
+All 60 domains are generated from the spec and follow the same naming rules, so
 you can keep using the [CDP reference](https://chromedevtools.github.io/devtools-protocol/):
 
 | CDP | cdpify |

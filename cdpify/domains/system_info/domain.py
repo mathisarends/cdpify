@@ -13,6 +13,7 @@ from .commands import (
     GetFeatureStateResult,
     GetInfoResult,
     GetProcessInfoResult,
+    GetSupportedScrollbarTypesResult,
     SystemInfoCommand,
 )
 
@@ -49,6 +50,19 @@ class SystemInfo:
             params=_params,
         )
         return decode_cdp(GetFeatureStateResult, result)
+
+    async def get_supported_scrollbar_types(
+        self,
+    ) -> GetSupportedScrollbarTypesResult:
+        """
+        Returns the scrollbar types that `Emulation.setDeviceMetricsOverride` supports
+        on this platform.
+        """
+        result = await self._executor.execute(
+            method=SystemInfoCommand.GET_SUPPORTED_SCROLLBAR_TYPES,
+            params=None,
+        )
+        return decode_cdp(GetSupportedScrollbarTypesResult, result)
 
     async def get_process_info(
         self,

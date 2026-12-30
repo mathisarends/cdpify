@@ -21,6 +21,7 @@ if TYPE_CHECKING:
         from .background_service import BackgroundService as BackgroundService
         from .bluetooth_emulation import BluetoothEmulation as BluetoothEmulation
         from .browser import Browser as Browser
+        from .built_in_ai import BuiltInAI as BuiltInAI
         from .cache_storage import CacheStorage as CacheStorage
         from .cast import Cast as Cast
         from .console import Console as Console
@@ -150,6 +151,14 @@ class DomainAccessors[ExecutorT: CommandExecutor]:
     @cached_property
     def _browser(self) -> _Domains.Browser:
         return _Domains.Browser(self._executor)
+
+    @property
+    def built_in_ai(self) -> _Domains.BuiltInAI:
+        return self._built_in_ai
+
+    @cached_property
+    def _built_in_ai(self) -> _Domains.BuiltInAI:
+        return _Domains.BuiltInAI(self._executor)
 
     @property
     def css(self) -> _Domains.CSS:

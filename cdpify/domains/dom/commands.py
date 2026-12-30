@@ -36,6 +36,7 @@ class DOMCommand(StrEnum):
     GET_ATTRIBUTES = "DOM.getAttributes"
     GET_BOX_MODEL = "DOM.getBoxModel"
     GET_CONTENT_QUADS = "DOM.getContentQuads"
+    GET_VISIBLE_CONTENT_QUADS = "DOM.getVisibleContentQuads"
     GET_DOCUMENT = "DOM.getDocument"
     GET_FLATTENED_DOCUMENT = "DOM.getFlattenedDocument"
     GET_NODES_FOR_SUBTREE_BY_STYLE = "DOM.getNodesForSubtreeByStyle"
@@ -347,6 +348,53 @@ class GetContentQuadsResult:
     quads: list[Quad]
     """
     Quads that describe node layout relative to viewport.
+    """
+
+
+@dataclass(kw_only=True, slots=True)
+class GetVisibleContentQuadsParams:
+    """
+    Returns quads that describe the visible part of an element, along with the visible
+    fraction of the element. Visibility is computed as for an IntersectionObserver with
+    the implicit root, so it accounts for overflow clips of ancestors, clip-path,
+    iframes and the viewport, but not for other elements covering the element. Works for
+    elements only, not for other nodes. Experimental: this API may change or be removed.
+    """
+
+    node_id: NodeId | None = field(default=None, metadata={"cdp_name": "nodeId"})
+    """
+    Identifier of the node.
+    """
+    backend_node_id: BackendNodeId | None = field(
+        default=None, metadata={"cdp_name": "backendNodeId"}
+    )
+    """
+    Identifier of the backend node.
+    """
+    object_id: runtime.RemoteObjectId | None = field(
+        default=None, metadata={"cdp_name": "objectId"}
+    )
+    """
+    JavaScript object id of the node wrapper.
+    """
+
+
+@dataclass(kw_only=True, slots=True)
+class GetVisibleContentQuadsResult:
+    quads: list[Quad]
+    """
+    Quads that describe the visible part of the element relative to viewport. Quads
+    that are not visible or have no area are omitted. A partly visible quad that is not
+    axis-aligned (for example, of a rotated element) is replaced with its bounding box
+    clipped to the visible area. Empty for an element without a box of its own, such as
+    one with `display: contents`.
+    """
+    intersection_ratio: float = field(metadata={"cdp_name": "intersectionRatio"})
+    """
+    Visible fraction of the element's border box, from 0 to 1, as
+    IntersectionObserverEntry.intersectionRatio reports it for the implicit root. For an
+    element without area, it is 1 if the element is inside the visible area and 0
+    otherwise.
     """
 
 

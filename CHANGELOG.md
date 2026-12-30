@@ -25,6 +25,26 @@ All notable changes to this project are documented here.
 - The generator raises `cdpify.generator.errors.GenerationError` instead of
   `RuntimeError` when Ruff is missing or fails, and instead of `ValueError`
   for duplicate names.
+- The bundled protocol removes `UserReidentificationIssueDetails`,
+  `UserReidentificationIssueType`,
+  `InspectorIssueCode.USER_REIDENTIFICATION_ISSUE` and
+  `InspectorIssueDetails.user_reidentification_issue_details` from `audits`.
+  It also replaces `PermissionsPolicyFeature.TOOLS` in `page` with
+  `TOOL_COMPOSITION`.
+
+### Added
+
+- Update the generated client to protocol revision r1783413. The new APIs are
+  newer than Chrome 159, which rejects most of them:
+  - `dom.get_visible_content_quads()` returns the visible part of an element
+    and its visible fraction.
+  - `accessibility.get_partial_ax_tree()` accepts `ax_node_id` and `frame_id`.
+  - `page.create_isolated_world(sandbox_world=True)` creates a world without
+    `window` or network access. Chrome 159 ignores the option and creates a
+    regular isolated world.
+  - `page.start_screen_recording()` accepts `format="webm"`.
+  - `system_info.get_supported_scrollbar_types()` and the `built_in_ai` domain
+    are new.
 
 ### Fixes
 

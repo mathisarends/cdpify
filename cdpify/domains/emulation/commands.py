@@ -784,31 +784,35 @@ class AddScreenParams:
 
     left: int
     """
-    Offset of the left edge of the screen in pixels.
+    Offset of the left edge of the screen in pixels. Must be between -10000000 and
+    10000000.
     """
     top: int
     """
-    Offset of the top edge of the screen in pixels.
+    Offset of the top edge of the screen in pixels. Must be between -10000000 and
+    10000000.
     """
     width: int
     """
-    The width of the screen in pixels.
+    The width of the screen in pixels. Must be between 1 and 16384.
     """
     height: int
     """
-    The height of the screen in pixels.
+    The height of the screen in pixels. Must be between 1 and 16384.
     """
     work_area_insets: WorkAreaInsets | None = field(
         default=None, metadata={"cdp_name": "workAreaInsets"}
     )
     """
-    Specifies the screen's work area. Default is entire screen.
+    Specifies the screen's work area. Default is entire screen. Inset values must be
+    between 0 and 16384 and leave a non-empty work area.
     """
     device_pixel_ratio: float | None = field(
         default=None, metadata={"cdp_name": "devicePixelRatio"}
     )
     """
-    Specifies the screen's device pixel ratio. Default is 1.
+    Specifies the screen's device pixel ratio. Default is 1. Must be between 0.5 and
+    100 (integral on macOS).
     """
     rotation: int | None = None
     """
@@ -848,31 +852,35 @@ class UpdateScreenParams:
     """
     left: int | None = None
     """
-    Offset of the left edge of the screen in pixels.
+    Offset of the left edge of the screen in pixels. Must be between -10000000 and
+    10000000.
     """
     top: int | None = None
     """
-    Offset of the top edge of the screen in pixels.
+    Offset of the top edge of the screen in pixels. Must be between -10000000 and
+    10000000.
     """
     width: int | None = None
     """
-    The width of the screen in pixels.
+    The width of the screen in pixels. Must be between 1 and 16384.
     """
     height: int | None = None
     """
-    The height of the screen in pixels.
+    The height of the screen in pixels. Must be between 1 and 16384.
     """
     work_area_insets: WorkAreaInsets | None = field(
         default=None, metadata={"cdp_name": "workAreaInsets"}
     )
     """
-    Specifies the screen's work area.
+    Specifies the screen's work area. Inset values must be between 0 and 16384 and
+    leave a non-empty work area.
     """
     device_pixel_ratio: float | None = field(
         default=None, metadata={"cdp_name": "devicePixelRatio"}
     )
     """
-    Specifies the screen's device pixel ratio.
+    Specifies the screen's device pixel ratio. Must be between 0.5 and 100 (integral on
+    macOS).
     """
     rotation: int | None = None
     """

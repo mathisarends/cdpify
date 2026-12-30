@@ -57,17 +57,24 @@ class Accessibility:
         *,
         node_id: dom.NodeId | None = None,
         backend_node_id: dom.BackendNodeId | None = None,
+        ax_node_id: AXNodeId | None = None,
+        frame_id: page.FrameId | None = None,
         object_id: runtime.RemoteObjectId | None = None,
         fetch_relatives: bool | None = None,
     ) -> GetPartialAXTreeResult:
         """
-        Fetches the accessibility node and partial accessibility tree for this DOM
-        node, if it exists. Experimental: this API may change or be removed.
+        Fetches the accessibility node and partial accessibility tree for either the
+        AXNode or DOM node, if it exists. Experimental: this API may change or be
+        removed.
 
         Args:
             node_id: Identifier of the node to get the partial accessibility tree for.
             backend_node_id: Identifier of the backend node to get the partial
                 accessibility tree for.
+            ax_node_id: Identifier of the AXNode to get the partial accessibility tree
+                for. Requires `Accessibility.enable`.
+            frame_id: The frame in whose document the AXNode for `axNodeId` resides. If
+                omitted, the root frame is used. Only used with `axNodeId`.
             object_id: JavaScript object id of the node wrapper to get the partial
                 accessibility tree for.
             fetch_relatives: Whether to fetch this node's ancestors, siblings and
@@ -78,6 +85,10 @@ class Accessibility:
             _params["nodeId"] = _encode_value(node_id)
         if backend_node_id is not None:
             _params["backendNodeId"] = _encode_value(backend_node_id)
+        if ax_node_id is not None:
+            _params["axNodeId"] = _encode_value(ax_node_id)
+        if frame_id is not None:
+            _params["frameId"] = _encode_value(frame_id)
         if object_id is not None:
             _params["objectId"] = _encode_value(object_id)
         if fetch_relatives is not None:

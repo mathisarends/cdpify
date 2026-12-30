@@ -237,12 +237,17 @@ class Target:
             url: The initial URL the page will be navigated to. An empty string
                 indicates about:blank.
             left: Frame left origin in DIP (requires newWindow to be true or headless
-                shell). Experimental: this API may change or be removed.
+                shell). Must be between -10000000 and 10000000. Experimental: this API
+                may change or be removed.
             top: Frame top origin in DIP (requires newWindow to be true or headless
-                shell). Experimental: this API may change or be removed.
+                shell). Must be between -10000000 and 10000000. Experimental: this API
+                may change or be removed.
             width: Frame width in DIP (requires newWindow to be true or headless shell).
+                Must be between 0 and 131072, and width * height must not exceed
+                268435456.
             height: Frame height in DIP (requires newWindow to be true or headless
-                shell).
+                shell). Must be between 0 and 131072, and width * height must not exceed
+                268435456.
             window_state: Frame window state (requires newWindow to be true or headless
                 shell). Default is normal.
             browser_context_id: The browser context to create the page in. Experimental:
