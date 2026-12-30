@@ -10,12 +10,14 @@ from enum import StrEnum
 from .types import (
     GPUInfo,
     ProcessInfo,
+    ScrollbarType,
 )
 
 
 class SystemInfoCommand(StrEnum):
     GET_INFO = "SystemInfo.getInfo"
     GET_FEATURE_STATE = "SystemInfo.getFeatureState"
+    GET_SUPPORTED_SCROLLBAR_TYPES = "SystemInfo.getSupportedScrollbarTypes"
     GET_PROCESS_INFO = "SystemInfo.getProcessInfo"
 
 
@@ -54,6 +56,13 @@ class GetFeatureStateParams:
 @dataclass(kw_only=True, slots=True)
 class GetFeatureStateResult:
     feature_enabled: bool = field(metadata={"cdp_name": "featureEnabled"})
+
+
+@dataclass(kw_only=True, slots=True)
+class GetSupportedScrollbarTypesResult:
+    scrollbar_types: list[ScrollbarType] = field(
+        metadata={"cdp_name": "scrollbarTypes"}
+    )
 
 
 @dataclass(kw_only=True, slots=True)

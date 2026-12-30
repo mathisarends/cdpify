@@ -1021,8 +1021,8 @@ class Cookie:
     expires: float
     """
     Cookie expiration date as the number of seconds since the UNIX epoch. The value is
-    set to -1 if the expiry date is not set. The value can be null for values that
-    cannot be represented in JSON (±Inf).
+    set to -1 if the expiry date is not set. The value is set to 0 for cookies with the
+    earliest representable expiration time (e.g. Max-Age <= 0).
     """
     size: int
     """
@@ -2248,6 +2248,7 @@ class DeviceBoundSessionFetchResult(CDPStrEnum):
     PRE_PROVISIONED_KEY_DELETED_DURING_REGISTRATION = (
         "PreProvisionedKeyDeletedDuringRegistration"
     )
+    CROSS_SITE_REGISTRATION_SESSION_CONFIG = "CrossSiteRegistrationSessionConfig"
 
 
 @dataclass(kw_only=True, slots=True)

@@ -138,6 +138,13 @@ class VirtualAuthenticatorOptions:
     to this value. Defaults to false.
     https://w3c.github.io/webauthn/#sctn-credential-backup
     """
+    maximum_credential_count_per_rp_and_user: int | None = field(
+        default=None, metadata={"cdp_name": "maximumCredentialCountPerRpAndUser"}
+    )
+    """
+    Maximum number of resident credentials stored per (RP ID, user ID) pair. Must be at
+    least 1. Defaults to 1. https://github.com/w3c/webauthn/pull/2475
+    """
 
 
 @dataclass(kw_only=True, slots=True)

@@ -1075,13 +1075,17 @@ class Emulation:
         this API may change or be removed.
 
         Args:
-            left: Offset of the left edge of the screen in pixels.
-            top: Offset of the top edge of the screen in pixels.
-            width: The width of the screen in pixels.
-            height: The height of the screen in pixels.
+            left: Offset of the left edge of the screen in pixels. Must be between
+                -10000000 and 10000000.
+            top: Offset of the top edge of the screen in pixels. Must be between
+                -10000000 and 10000000.
+            width: The width of the screen in pixels. Must be between 1 and 16384.
+            height: The height of the screen in pixels. Must be between 1 and 16384.
             work_area_insets: Specifies the screen's work area. Default is entire
-                screen.
+                screen. Inset values must be between 0 and 16384 and leave a non-empty
+                work area.
             device_pixel_ratio: Specifies the screen's device pixel ratio. Default is 1.
+                Must be between 0.5 and 100 (integral on macOS).
             rotation: Specifies the screen's rotation angle. Available values are 0, 90,
                 180 and 270. Default is 0.
             color_depth: Specifies the screen's color depth in bits. Default is 24.
@@ -1134,12 +1138,16 @@ class Emulation:
 
         Args:
             screen_id: Target screen identifier.
-            left: Offset of the left edge of the screen in pixels.
-            top: Offset of the top edge of the screen in pixels.
-            width: The width of the screen in pixels.
-            height: The height of the screen in pixels.
-            work_area_insets: Specifies the screen's work area.
-            device_pixel_ratio: Specifies the screen's device pixel ratio.
+            left: Offset of the left edge of the screen in pixels. Must be between
+                -10000000 and 10000000.
+            top: Offset of the top edge of the screen in pixels. Must be between
+                -10000000 and 10000000.
+            width: The width of the screen in pixels. Must be between 1 and 16384.
+            height: The height of the screen in pixels. Must be between 1 and 16384.
+            work_area_insets: Specifies the screen's work area. Inset values must be
+                between 0 and 16384 and leave a non-empty work area.
+            device_pixel_ratio: Specifies the screen's device pixel ratio. Must be
+                between 0.5 and 100 (integral on macOS).
             rotation: Specifies the screen's rotation angle. Available values are 0, 90,
                 180 and 270.
             color_depth: Specifies the screen's color depth in bits.

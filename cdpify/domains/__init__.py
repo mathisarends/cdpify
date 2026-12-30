@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from .background_service import BackgroundService
     from .bluetooth_emulation import BluetoothEmulation
     from .browser import Browser
+    from .built_in_ai import BuiltInAI
     from .cache_storage import CacheStorage
     from .cast import Cast
     from .console import Console
@@ -80,6 +81,7 @@ __all__ = [
     "BackgroundService",
     "BluetoothEmulation",
     "Browser",
+    "BuiltInAI",
     "CSS",
     "CacheStorage",
     "Cast",

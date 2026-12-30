@@ -38,19 +38,23 @@ class Bounds:
 
     left: int | None = None
     """
-    The offset from the left edge of the screen to the window in pixels.
+    The offset from the left edge of the screen to the window in pixels. Must be
+    between -10000000 and 10000000.
     """
     top: int | None = None
     """
-    The offset from the top edge of the screen to the window in pixels.
+    The offset from the top edge of the screen to the window in pixels. Must be between
+    -10000000 and 10000000.
     """
     width: int | None = None
     """
-    The window width in pixels.
+    The window width in pixels. Must be between 0 and 131072, and width * height must
+    not exceed 268435456.
     """
     height: int | None = None
     """
-    The window height in pixels.
+    The window height in pixels. Must be between 0 and 131072, and width * height must
+    not exceed 268435456.
     """
     window_state: WindowState | None = field(
         default=None, metadata={"cdp_name": "windowState"}

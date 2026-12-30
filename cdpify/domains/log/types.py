@@ -42,7 +42,7 @@ class LogEntry:
     """
     Logged text.
     """
-    category: Literal["cors"] | None = None
+    category: Literal["cors", "fetch-4xx", "xhr-4xx"] | None = None
     timestamp: runtime.Timestamp
     """
     Timestamp when this entry was added.

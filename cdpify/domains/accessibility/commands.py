@@ -29,8 +29,8 @@ class AccessibilityCommand(StrEnum):
 @dataclass(kw_only=True, slots=True)
 class GetPartialAXTreeParams:
     """
-    Fetches the accessibility node and partial accessibility tree for this DOM node, if
-    it exists. Experimental: this API may change or be removed.
+    Fetches the accessibility node and partial accessibility tree for either the AXNode
+    or DOM node, if it exists. Experimental: this API may change or be removed.
     """
 
     node_id: dom.NodeId | None = field(default=None, metadata={"cdp_name": "nodeId"})
@@ -42,6 +42,18 @@ class GetPartialAXTreeParams:
     )
     """
     Identifier of the backend node to get the partial accessibility tree for.
+    """
+    ax_node_id: AXNodeId | None = field(default=None, metadata={"cdp_name": "axNodeId"})
+    """
+    Identifier of the AXNode to get the partial accessibility tree for. Requires
+    `Accessibility.enable`.
+    """
+    frame_id: page.FrameId | None = field(
+        default=None, metadata={"cdp_name": "frameId"}
+    )
+    """
+    The frame in whose document the AXNode for `axNodeId` resides. If omitted, the root
+    frame is used. Only used with `axNodeId`.
     """
     object_id: runtime.RemoteObjectId | None = field(
         default=None, metadata={"cdp_name": "objectId"}
@@ -61,8 +73,8 @@ class GetPartialAXTreeParams:
 class GetPartialAXTreeResult:
     nodes: list[AXNode]
     """
-    The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors,
-    siblings and children, if requested.
+    The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus
+    its ancestors, siblings and children, if requested.
     """
 
 
