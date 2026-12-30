@@ -44,7 +44,7 @@ dev = [
     "websockets>=15.0.1",
     "pyright>=1.1.414",
     "ruff>=0.17.8",
-    "smelt-cli==0.40.0",
+    "smelt-cli==0.41.0",
 ]
 
 [tool.setuptools.package-data]
