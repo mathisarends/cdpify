@@ -14,7 +14,7 @@ _NOT_DECODED = object()
 
 @dataclass(frozen=True, slots=True)
 class RawCdpEvent:
-    # smelt: ignore-next[typing/untyped-dict-field] -- The CDP event decides the keys.
+    # smelt: ignore[typing/untyped-dict-field] -- The CDP event decides the keys.
     params: Mapping[str, Any]
     session_id: str | None = None
     method: str = ""

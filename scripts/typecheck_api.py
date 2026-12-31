@@ -18,7 +18,7 @@ class _Executor:
         raise NotImplementedError
 
 
-# smelt: ignore-next[complexity/unused-definition] -- Pyright checks its assert_type calls.
+# smelt: ignore[complexity/unused-definition] -- Pyright checks its assert_type calls.
 async def _check_public_api(url: str) -> None:
     async with CdpConnection(url) as connection:
         assert_type(connection, CdpConnection)
