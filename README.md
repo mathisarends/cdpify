@@ -6,10 +6,9 @@
 
 **A typed, async Python client for the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/), generated from its specification.**
 
-CDP is JSON over a WebSocket, so you can use it from Python without a client
-library. Here is the same task with and without cdpify: count the links on a page.
-`page_ws_url` is the tab's WebSocket URL, and [Get started](#get-started) shows
-where to find it.
+Here is the same task with and without cdpify: count the links on a page.
+[Get started](#get-started) shows where to find `page_ws_url`, the tab's
+WebSocket URL.
 
 ### Without cdpify
 
@@ -46,23 +45,20 @@ async with CdpConnection(page_ws_url) as tab:
     print(len(links.node_ids))
 ```
 
-Both send the same two commands. The differences:
-
 | | Without cdpify | With cdpify |
 | --- | --- | --- |
-| **Commands** | Method and parameter names are strings you look up in the docs | Methods with keyword arguments, autocompletion and the spec's docs on hover |
-| **Typos** | Chrome rejects an unknown method, but ignores an unknown optional parameter: `returnByvalue` has no effect and raises no error | Pyright reports it in your editor, and Python raises a `TypeError` |
+| **Commands** | Strings you look up in the docs | Methods with autocompletion and the spec's docs on hover |
+| **Typos** | Chrome ignores an unknown optional parameter such as `returnByvalue` | Pyright reports it, and Python raises a `TypeError` |
 | **Results** | Nested dictionaries | Dataclasses: `links.node_ids` is a `list[int]` |
-| **Replies** | You match IDs and skip events that arrive in between | Each `await` returns its own reply, even with commands running concurrently |
-| **Errors** | `reply["result"]` raises a `KeyError` | `CdpCommandError` with the method, code and Chrome's message |
+| **Replies** | You match IDs and skip events | Each `await` returns its own reply, even with concurrent commands |
+| **Errors** | `KeyError` on `reply["result"]` | `CdpCommandError` with the method, code and Chrome's message |
 
-For one or two commands in a script, the first version is fine. cdpify pays off
-once you use more of the protocol or need commands and events at the same time.
+For one or two commands in a script, the first version is fine.
 
 ## Events
 
-Chrome sends events over the same socket as replies. To print the HTTP status
-of a page reload, you need `Network.responseReceived`.
+Chrome sends events over the same socket as replies. This prints the HTTP status
+of a page reload.
 
 **Without cdpify**
 
@@ -80,9 +76,8 @@ async for raw in ws:
         break
 ```
 
-This loop now owns the socket. If it sends another command, it also has to pick
-out the reply, and the `while` loop from the first example would throw away
-every event that arrives before it.
+This loop owns the socket, so it must also pick out the reply to any command it
+sends.
 
 **With cdpify**
 
@@ -99,13 +94,12 @@ async with tab.listen(network.ResponseReceivedEvent, timeout_seconds=10) as resp
 ```
 
 Each `listen()` has its own buffer, so you can send commands inside the loop and
-run several listeners side by side. Events are dataclasses too: `event.type` is
-a `network.ResourceType` enum and `event.response.status` an `int`.
+run several listeners side by side. Events are dataclasses too.
 
 ## From the CDP docs to Python
 
-All 60 domains are generated from the spec and follow the same naming rules, so
-you can keep using the [CDP reference](https://chromedevtools.github.io/devtools-protocol/):
+All 60 domains follow the same naming rules, so you can keep using the
+[CDP reference](https://chromedevtools.github.io/devtools-protocol/):
 
 | CDP | cdpify |
 | --- | --- |
@@ -114,13 +108,11 @@ you can keep using the [CDP reference](https://chromedevtools.github.io/devtools
 | `Network.responseReceived` | `network.ResponseReceivedEvent` |
 | `Network.ResourceType` | `network.ResourceType` |
 
-Import a domain module once with `from cdpify.domains import network` and
-reach its events and types through it, the way the CDP reference writes
-`Network.responseReceived`. The module name also tells apart types that several
-domains define, such as `network.EnableParams` and `page.EnableParams`.
+Reach events and types through their domain module, because several domains
+define the same names, such as `EnableParams`.
 
-If Chrome has a command that the bundled spec doesn't know yet, send it by its
-CDP name. You get the plain result dictionary back:
+Send a command that the bundled spec doesn't know yet by its CDP name. You get
+the plain result dictionary back:
 
 ```python
 result = await tab.execute("Domain.newCommand", {"someParam": True})
@@ -132,9 +124,8 @@ result = await tab.execute("Domain.newCommand", {"someParam": True})
 pip install "cdpify[websocket]"
 ```
 
-Requires **Python 3.12+**. The core has no required dependencies. The
-`websocket` extra adds the Chrome transport, and `orjson` is optional for
-faster JSON encoding and decoding.
+Requires **Python 3.12+**. The core has no dependencies. The `websocket` extra
+adds the Chrome transport, and the `orjson` extra speeds up JSON.
 
 Start Chrome with remote debugging and its own profile directory:
 
@@ -143,17 +134,14 @@ google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/cdpify-profile
 ```
 
 `http://127.0.0.1:9222/json` then lists the open tabs. Pass the
-`webSocketDebuggerUrl` of an entry with `"type": "page"` to `CdpConnection` as
-`page_ws_url`. Inside `async with CdpConnection(page_ws_url) as tab:` you can run
-the examples above.
+`webSocketDebuggerUrl` of an entry with `"type": "page"` to `CdpConnection`.
 
 For several tabs, connect to the `webSocketDebuggerUrl` from
 `http://127.0.0.1:9222/json/version` instead. `await browser.attach(target_id)`
 returns a session-bound `CdpClient` with the same domain namespaces.
 
 The [runnable examples](https://github.com/mathisarends/cdpify/tree/main/examples)
-start Chrome for you on Linux and Windows. They cover navigation, network
-monitoring and screencasts.
+start Chrome for you on Linux and Windows.
 Check the [changelog](https://github.com/mathisarends/cdpify/blob/main/CHANGELOG.md)
 before upgrading.
 
