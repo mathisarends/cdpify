@@ -107,13 +107,19 @@ rules:
 
 ignore:
   - rule: tests/misplaced-test
+    paths: [tests/domains/**]
+    reason: The domains are generated, so these tests cover what all of them share.
+  - rule: tests/misplaced-test
+    paths: [tests/integration/**]
+    reason: These tests run the whole client against a real Chrome.
+  - rule: tests/misplaced-test
+    paths: [tests/test_dependency_boundaries.py]
+    reason: It checks the imports and extras of the whole package.
+  - rule: tests/misplaced-test
     paths:
-      - tests/domains/**
-      - tests/integration/**
-      - tests/test_dependency_boundaries.py
       - tests/generator/generators/test_generated_syntax.py
       - tests/generator/generators/test_spec_docs.py
-    reason: Moved from tests.mirror_exclude, which took no reason.
+    reason: Each file checks one property of the output of several renderers.
   - rule: docs/missing-document-budget
     paths: [CHANGELOG.md]
     reason: Release notes grow with every release.
