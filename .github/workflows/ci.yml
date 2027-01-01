@@ -47,8 +47,8 @@ jobs:
       - uses: astral-sh/setup-uv@v4
       - run: uv python install 3.14
       - run: uv sync --python 3.14 --dev --extra orjson --locked
-      - name: Check the shared Smelt Policy
-        run: uv run --frozen smelt policy check --active
+      - name: Check the Smelt House Style copy
+        run: uv run --frozen smelt style sync --check --active
       - name: Check lint rules
         if: ${{ !cancelled() }}
         run: uv run --frozen ruff check --no-fix --no-fix-only --output-format github

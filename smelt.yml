@@ -1,10 +1,10 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.42.0/docs/schema/smelt.schema.json
-version: 5
-extends: [.smelt/base.yml]
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.43.0/docs/schema/smelt.schema.json
+version: 6
+extends: [.smelt/style.yml]
 
 project:
   root_packages: [cdpify, examples, scripts]
-  source_roots: ["."]
+  source_roots: [.]
   test_roots: [tests]
   exclude:
     cdpify/domains/**: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
@@ -87,39 +87,46 @@ architecture:
     cdpify.transports.websocket: [orjson, websockets]
     # The optional WebSocket transport owns the connection to the browser.
     cdpify.transports.endpoint: [websockets]
+  import_graph: {cycles: [modules]}
 
 tests:
   layout: mirror
   mirror_suffixes: true
 
-style:
-  errors: {base: cdpify.error.CdpError}
+docs:
+  allow: [README.md, CHANGELOG.md, "**/SKILL.md"]
+  prose_budgets: {"**/README.md": 400}
 
 overrides:
   generator:
     match: cdpify.generator
-    style:
-      errors: {base: cdpify.generator.errors.GenerationError}
+    rules:
+      modeling/prefer-domain-exception: {base: cdpify.generator.errors.GenerationError}
 
 rules:
+  api/misplaced-dunder-all: on
+  architecture/import-cycle: on
+  complexity/inline-constructor-receiver: on
+  docs/excess-instruction-words: {max: 250}
   docs/missing-document-budget: on
-  layout/forbidden-nested-class: on
+  modeling/duplicate-str-enum: on
+  modeling/prefer-domain-exception: {base: cdpify.error.CdpError}
+  typing/prefer-type-statement: on
+  visibility/foreign-private-access: on
+  architecture/unclassified-module: on
+  architecture/uncovered-source: on
+  api/excess-package-import-paths: on
+  api/missing-facade-export: on
 
 ignore:
   - rule: tests/misplaced-test
-    paths: [tests/domains/**]
-    reason: The domains are generated, so these tests cover what all of them share.
-  - rule: tests/misplaced-test
-    paths: [tests/integration/**]
-    reason: These tests run the whole client against a real Chrome.
-  - rule: tests/misplaced-test
-    paths: [tests/test_dependency_boundaries.py]
-    reason: It checks the imports and extras of the whole package.
-  - rule: tests/misplaced-test
     paths:
+      - tests/domains/**
+      - tests/integration/**
+      - tests/test_dependency_boundaries.py
       - tests/generator/generators/test_generated_syntax.py
       - tests/generator/generators/test_spec_docs.py
-    reason: Each file checks one property of the output of several renderers.
+    reason: These tests cover several modules or the whole package.
   - rule: docs/missing-document-budget
     paths: [CHANGELOG.md]
     reason: Release notes grow with every release.
