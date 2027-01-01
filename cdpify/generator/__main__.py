@@ -10,6 +10,7 @@ _DEFAULT_SPEC_DIR = _PROJECT_ROOT / "specs"
 _DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "domains"
 
 
+# smelt: ignore[visibility/prefer-private-symbol] -- The tests call it as the command line entry point.
 def main(argv: Sequence[str] | None = None) -> None:
     parser = _create_parser()
     args = parser.parse_args(argv)

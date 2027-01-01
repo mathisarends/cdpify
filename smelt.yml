@@ -1,125 +1,51 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.42.0/docs/schema/smelt.schema.json
-version: 5
-extends: [.smelt/base.yml]
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathisarends/smelt/v0.43.0/docs/schema/smelt.schema.json
+version: 6
+extends: [.smelt/style.yml]
 
 project:
   root_packages: [cdpify, examples, scripts]
-  source_roots: ["."]
+  source_roots: [.]
   test_roots: [tests]
   exclude:
     cdpify/domains/**: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
 
 architecture:
-  packages:
-    events:
-      match: cdpify.events
-      min_imports_to_bundle: 3
-      min_importers_to_export: 2
-      public: ["."]
-      symbols:
-        ".":
-          cdpify: [EventSubscription]
-    transports:
-      match: cdpify.transports
-      min_imports_to_bundle: 3
-      min_importers_to_export: 2
-      public: [".", websocket]
-    protocol:
-      match: cdpify.protocol
-      public_symbols:
-        - names: [lazy.lazy_exports]
-          reason: Every generated package in cdpify/domains calls it.
-    domain-renderers:
-      match: cdpify.generator.generators
-      public: [".", accessors, annotations, commands, context, docstrings, domain, events, init, names, types]
-    generator:
-      match: cdpify.generator
-      public_symbols:
-        - names: [__main__.main]
-          reason: python -m cdpify.generator runs it.
-    examples:
-      match: examples
-      public_symbols:
-        - names: [chrome.get_ws_url]
-          reason: The example scripts import it by its script-local module name.
-  optional_imports:
-    default_entries: [cdpify]
-    extras:
-      generator:
-        imports: [jinja2, pydantic]
-      orjson:
-        add_entries: [cdpify.transports.websocket]
-        imports: [orjson]
-      websocket:
-        add_entries: [cdpify.transports]
-        imports: [websockets]
-  layer_root: cdpify
-  layers:
-    client: [runtime, websocket, protocol]
-    runtime: [protocol]
-    websocket: [runtime, protocol]
-    protocol: []
-    generator: [renderers, schema, generation-errors, protocol]
-    renderers: [templates, schema, generation-errors, protocol]
-    generation-errors: []
-    templates: []
-    schema: []
-    tooling: [client, runtime]
-    generation-check: [generator, schema]
-  layer_modules:
-    client: [cdpify]
-    runtime: [
-      cdpify.codec, cdpify.decoders, cdpify.error, cdpify.events, cdpify.event_queue,
-      cdpify.executor, cdpify.transport, cdpify.unset,
-    ]
-    websocket: [cdpify.transports]
-    renderers: [cdpify.generator.generators]
-    generation-errors: [cdpify.generator.errors]
-    templates: [cdpify.generator.rendering]
-    schema: [cdpify.generator.schemas]
-    tooling: [examples, scripts.typecheck_api]
-    generation-check: [scripts]
-  third_party:
-    templates: [jinja2]
-    schema: [pydantic]
-    tooling: [chrome]
-    # The WebSocket transport handles JSON backend selection and fallback.
-    cdpify.transports.websocket: [orjson, websockets]
-    # The optional WebSocket transport owns the connection to the browser.
-    cdpify.transports.endpoint: [websockets]
+  import_graph: {cycles: [modules]}
 
 tests:
   layout: mirror
   mirror_suffixes: true
 
-style:
-  errors: {base: cdpify.error.CdpError}
+docs:
+  allow: [README.md, CHANGELOG.md, "**/SKILL.md"]
+  prose_budgets: {"**/README.md": 400}
 
 overrides:
   generator:
     match: cdpify.generator
-    style:
-      errors: {base: cdpify.generator.errors.GenerationError}
+    rules:
+      modeling/prefer-domain-exception: {base: cdpify.generator.errors.GenerationError}
 
 rules:
+  api/misplaced-dunder-all: on
+  architecture/import-cycle: on
+  complexity/inline-constructor-receiver: on
+  docs/excess-instruction-words: {max: 250}
   docs/missing-document-budget: on
-  layout/forbidden-nested-class: on
+  modeling/duplicate-str-enum: on
+  modeling/prefer-domain-exception: {base: cdpify.error.CdpError}
+  typing/prefer-type-statement: on
+  visibility/foreign-private-access: on
 
 ignore:
   - rule: tests/misplaced-test
-    paths: [tests/domains/**]
-    reason: The domains are generated, so these tests cover what all of them share.
-  - rule: tests/misplaced-test
-    paths: [tests/integration/**]
-    reason: These tests run the whole client against a real Chrome.
-  - rule: tests/misplaced-test
-    paths: [tests/test_dependency_boundaries.py]
-    reason: It checks the imports and extras of the whole package.
-  - rule: tests/misplaced-test
     paths:
+      - tests/domains/**
+      - tests/integration/**
+      - tests/test_dependency_boundaries.py
       - tests/generator/generators/test_generated_syntax.py
       - tests/generator/generators/test_spec_docs.py
-    reason: Each file checks one property of the output of several renderers.
+    reason: These tests cover several modules or the whole package.
   - rule: docs/missing-document-budget
     paths: [CHANGELOG.md]
     reason: Release notes grow with every release.

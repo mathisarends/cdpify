@@ -5,6 +5,7 @@ from typing import Any
 LazyExports = Mapping[str, tuple[str, str]]
 
 
+# smelt: ignore[visibility/prefer-private-symbol] -- Every generated package in cdpify/domains calls it.
 def lazy_exports(
     package: str,
     exports: LazyExports,

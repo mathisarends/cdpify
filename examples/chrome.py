@@ -20,6 +20,7 @@ _CHROME_CANDIDATES = [
 ]
 
 
+# smelt: ignore[complexity/unused-definition] -- The example scripts import it from chrome.
 def get_ws_url(start_url: str = "about:blank") -> str:
     _ensure_chrome_running(start_url=start_url)
 
