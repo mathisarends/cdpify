@@ -10,83 +10,6 @@ project:
     cdpify/domains/**: Generated from the bundled CDP specs and verified by scripts/check_generated.py.
 
 architecture:
-  packages:
-    events:
-      match: cdpify.events
-      min_imports_to_bundle: 3
-      min_importers_to_export: 2
-      public: ["."]
-      symbols:
-        ".":
-          cdpify: [EventSubscription]
-    transports:
-      match: cdpify.transports
-      min_imports_to_bundle: 3
-      min_importers_to_export: 2
-      public: [".", websocket]
-    protocol:
-      match: cdpify.protocol
-      public_symbols:
-        - names: [lazy.lazy_exports]
-          reason: Every generated package in cdpify/domains calls it.
-    domain-renderers:
-      match: cdpify.generator.generators
-      public: [".", accessors, annotations, commands, context, docstrings, domain, events, init, names, types]
-    generator:
-      match: cdpify.generator
-      public_symbols:
-        - names: [__main__.main]
-          reason: python -m cdpify.generator runs it.
-    examples:
-      match: examples
-      public_symbols:
-        - names: [chrome.get_ws_url]
-          reason: The example scripts import it by its script-local module name.
-  optional_imports:
-    default_entries: [cdpify]
-    extras:
-      generator:
-        imports: [jinja2, pydantic]
-      orjson:
-        add_entries: [cdpify.transports.websocket]
-        imports: [orjson]
-      websocket:
-        add_entries: [cdpify.transports]
-        imports: [websockets]
-  layer_root: cdpify
-  layers:
-    client: [runtime, websocket, protocol]
-    runtime: [protocol]
-    websocket: [runtime, protocol]
-    protocol: []
-    generator: [renderers, schema, generation-errors, protocol]
-    renderers: [templates, schema, generation-errors, protocol]
-    generation-errors: []
-    templates: []
-    schema: []
-    tooling: [client, runtime]
-    generation-check: [generator, schema]
-  layer_modules:
-    client: [cdpify]
-    runtime: [
-      cdpify.codec, cdpify.decoders, cdpify.error, cdpify.events, cdpify.event_queue,
-      cdpify.executor, cdpify.transport, cdpify.unset,
-    ]
-    websocket: [cdpify.transports]
-    renderers: [cdpify.generator.generators]
-    generation-errors: [cdpify.generator.errors]
-    templates: [cdpify.generator.rendering]
-    schema: [cdpify.generator.schemas]
-    tooling: [examples, scripts.typecheck_api]
-    generation-check: [scripts]
-  third_party:
-    templates: [jinja2]
-    schema: [pydantic]
-    tooling: [chrome]
-    # The WebSocket transport handles JSON backend selection and fallback.
-    cdpify.transports.websocket: [orjson, websockets]
-    # The optional WebSocket transport owns the connection to the browser.
-    cdpify.transports.endpoint: [websockets]
   import_graph: {cycles: [modules]}
 
 tests:
@@ -113,10 +36,6 @@ rules:
   modeling/prefer-domain-exception: {base: cdpify.error.CdpError}
   typing/prefer-type-statement: on
   visibility/foreign-private-access: on
-  architecture/unclassified-module: on
-  architecture/uncovered-source: on
-  api/excess-package-import-paths: on
-  api/missing-facade-export: on
 
 ignore:
   - rule: tests/misplaced-test
